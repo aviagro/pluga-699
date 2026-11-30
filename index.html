@@ -1,7 +1,7 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://firebaseinstallations.googleapis.com https://apis.google.com https://accounts.google.com https://www.google.com; frame-src https://pluga-2c049.firebaseapp.com https://accounts.google.com https://apis.google.com https://content.googleapis.com https://www.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f1efea"><meta name="robots" content="noindex"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>מנהלת הפלוגה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=Frank+Ruhl+Libre:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap">
 <style>
 /* Layout: sticky header (company + global search) over one working view; bottom tab bar on phones; dashboard = main column + side rail of faulty gear on tablets */
 :root{
@@ -9,8 +9,8 @@
   --accent:#b3261e; --accent-fg:#ffffff; --accent-soft:#f7dcd5;
   --ok:#23773f; --ok-soft:#d8eedf; --warn:#9a5d06; --warn-soft:#f6e7cc; --bad:#a72e2e; --bad-soft:#f6dada; --info:#28588a; --info-soft:#d9e6f3;
   --t1:#2563a8; --t2:#b83a32; --t3:#2f7a45; --t4:#bd7408; --t5:#6c46a8; --t6:#167a7a; --t7:#8a5a2b; --t8:#5b6470;
-  --display:"Secular One","IBM Plex Sans Hebrew",Arial,sans-serif;
-  --body:"IBM Plex Sans Hebrew","Segoe UI",Arial,sans-serif;
+  --display:"Heebo","Segoe UI",Arial,sans-serif;
+  --body:"Heebo","Segoe UI",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -176,7 +176,7 @@ details.sect summary::-webkit-details-marker{display:none}
   --bg:#f1efea; --surface:#f8f7f3; --sunk:#e7e4dc; --fg:#181713; --muted:#6b675e; --line:rgb(24 23 19/.14);
   --accent:#c4221a; --accent-fg:#ffffff; --accent-soft:#f6dcd8;
   --display:"Heebo","Segoe UI",Arial,sans-serif; --body:"Heebo","Segoe UI",Arial,sans-serif;
-  --serif:"Frank Ruhl Libre",Georgia,serif;
+  --serif:var(--body);
   --r:6px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -264,6 +264,85 @@ th{background:var(--surface)}
 @media (max-width:700px){
   .results{position:fixed;inset-inline:max(12px,env(safe-area-inset-left,0px));top:calc(var(--hdrb,120px) + 4px);max-height:calc(100vh - var(--hdrb,120px) - 90px)}
 }
+/* ===== UX pass (Dec 2026): readable sizes, 44px targets, motion, status-only colours ===== */
+.small{font-size:14px}
+.li .s,.item .meta{font-size:14px}
+.pill{font-size:13px}
+.eyebrow{font-size:14px;font-weight:400}
+.brand small,.hello .muted{font-weight:400;font-size:13px}
+.eyebrow,.res-h,th,.kv span,label.f{font-size:13px}
+nav.tabs button{font-size:13px;gap:3px}
+.back{min-height:44px;padding-inline:2px 10px}
+.mini{min-height:44px;padding:8px 14px;font-size:14px}
+.item .mini{width:44px;height:44px;padding:0;justify-content:center}
+.item .mini svg{width:18px;height:18px}
+.chip{min-height:44px;font-size:14px}
+.r1 button{min-height:44px;font-size:14px}
+#r1date{min-height:44px!important}
+.btn[disabled]{opacity:1;background:var(--sunk);border-color:var(--sunk);color:var(--muted)}
+/* main actions: brand red, ink and blue, never the status greens/ambers */
+.actions3 button[data-act=pick-sign]{background:var(--accent);color:var(--accent-fg)}
+.actions3 button[data-act=pick-dep]{background:var(--fg);color:var(--bg)}
+.actions3 button[data-act=pick-credit]{background:var(--info);color:var(--surface)}
+.actions3 button b{font-size:1.15rem}
+/* scrollable filter rows show that there is more */
+.chips{scroll-snap-type:x proximity}
+.chips.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 36px);mask-image:linear-gradient(to left,transparent 0,#000 36px)}
+.chips.more.end{-webkit-mask-image:none;mask-image:none}
+.seg.full{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:100%}
+.seg.full button{padding:9px 2px;min-height:44px}
+/* team group headers in long lists */
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp-h{display:flex;align-items:center;gap:8px;font-weight:600;padding:4px 2px 0}
+.grp-h .muted{font-weight:400;margin-inline-start:auto}
+/* "how it works" notes fold away */
+details.howto{font-size:14px;color:var(--muted)}
+details.howto summary{cursor:pointer;color:var(--fg);font-weight:500;min-height:32px;display:inline-flex;align-items:center;gap:6px;list-style:none}
+details.howto summary::-webkit-details-marker{display:none}
+details.howto summary::before{content:"?";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid currentColor;font-size:12px}
+details.howto p{margin:4px 0 0}
+/* דוח 1: one line per soldier, choices open on tap */
+.r1-line{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:right;cursor:pointer;min-height:44px}
+.r1-line .grow{flex:1;min-width:0}
+.r1-line .nm{font-weight:500}
+.r1-cur{border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
+.r1-cur.on{color:var(--surface);border-color:transparent}
+.r1-row{padding:8px 14px}
+.r1-tools summary{cursor:pointer;list-style:none}
+.r1-tools summary::-webkit-details-marker{display:none}
+/* sticky error toast */
+.toast.sticky{background:var(--bad);color:var(--surface);cursor:pointer}
+.toast.sticky::after{content:"  ·  סגירה";opacity:.8}
+/* sheets: grab handle, slide up, drag down to close */
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 2px;flex:none}
+@media (min-width:700px){.grab{display:none}}
+.sheet{transition:transform .2s ease}
+/* success mark after a signature */
+.donefx{position:fixed;inset:0;display:grid;place-items:center;z-index:70;pointer-events:none}
+.donefx span{width:120px;height:120px;border-radius:50%;background:var(--ok);color:var(--surface);display:grid;place-items:center;box-shadow:0 12px 40px rgb(0 0 0/.25)}
+.donefx svg{width:64px;height:64px}
+@media (prefers-reduced-motion:no-preference){
+  .view.nav-fwd{animation:navFwd .18s ease-out}
+  .view.nav-back{animation:navBack .18s ease-out}
+  .view.nav-tab{animation:navFade .14s ease-out}
+  .scrim{animation:navFade .18s ease-out}
+  .sheet{animation:sheetUp .24s cubic-bezier(.2,.8,.2,1)}
+  @media (min-width:700px){.sheet{animation:sheetPop .18s ease-out}}
+  .toast{animation:toastIn .2s ease-out}
+  .donefx span{animation:doneIn .9s ease-out forwards}
+  details.howto[open] p,.r1-row .r1{animation:navFade .15s ease-out}
+}
+@keyframes navFwd{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes navBack{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes navFade{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sheetPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes doneIn{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.05);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+/* phone tables: tighter cells */
+@media (max-width:600px){th,td{padding:8px 8px}table{font-size:14px}}
+.tbl.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 30px);mask-image:linear-gradient(to left,transparent 0,#000 30px)}
+.tbl.more.end{-webkit-mask-image:none;mask-image:none}
 </style>
 </head><body>
 
@@ -273,7 +352,7 @@ th{background:var(--surface)}
     <div class="brandwrap"><span class="logo" aria-hidden="true"></span><button class="brand" id="brand" aria-label="לדשבורד"><b id="coName">פלוגה</b><small id="coSub"></small></button></div>
     <div class="search" id="searchWrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="חיפוש: שם, מ״א, מספר נשק או צל״ם" autocomplete="off" aria-label="חיפוש כללי">
+      <input id="q" type="search" placeholder="שם או מספר" autocomplete="off" aria-label="חיפוש חייל, מספר אישי, מספר נשק או צל״ם">
       <div class="results" id="results" hidden></div>
     </div>
     <button class="iconbtn" id="gear" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -282,10 +361,10 @@ th{background:var(--surface)}
 <main class="wrap"><div id="view" class="view"></div></main>
 <nav class="tabs" id="tabs"><div class="in" id="tabsIn"></div></nav>
 <div id="sheetHost"></div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
 <script src="vendor/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
-<script type="module" src="app.js?v=dba913bd36"></script>
+<script type="module" src="app.js?v=0f60f21184"></script>
 
 </body></html>
