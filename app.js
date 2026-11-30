@@ -361,7 +361,7 @@ function render(scrollTop){ applyTeamColors();
   const V={sgt:vSgt,home:vHome,team:vTeam,soldier:vSoldier,sign:vSign,dep:vDepTab,credit:vCredit,docs:vDocs,gear:vGear,asset:vAsset,r1:vR1,reports:vReports,settings:vSettings}[c.v]||vHome;
   $("#view").innerHTML = V(c);
   if(c.v==="soldier") mountSig("sig-"+c.id, c.id);
-  if(c.v==="settings") document.querySelectorAll("[data-act=set-jump]").forEach(b=>{ if(!document.getElementById("sec-"+b.dataset.sec)) b.remove(); });
+  if(c.v==="settings") settingsLayout(c);
   window.scrollTo(0, scrollTop?0:y);
   const vw=$("#view"); vw.classList.remove("nav-fwd","nav-back","nav-tab"); if(navDir){ void vw.offsetWidth; vw.classList.add("nav-"+navDir); } navDir="";
   markScrollers(); syncHist();
@@ -457,7 +457,8 @@ function vHome(){
     <button data-act="gear" data-cat="deps"><b>הפקדות</b><span>${nDep} מופקדים עכשיו</span></button>
     <button data-act="gear" data-cat="moves"><b>העברות</b><span>${nMoves} תנועות</span></button>
     <button data-act="tab" data-v="r1"><b>דוח 1</b><span>${shmapOn()?`${r1done}/${r1act.length} דווחו היום`:"שמ״פ לא פעיל"}</span></button>
-    <button data-act="tab" data-v="reports"><b>דוחות</b><span>צפייה, הורדה וקישורים</span></button></div></section>`;
+    <button data-act="tab" data-v="reports"><b>דוחות</b><span>צפייה, הורדה וקישורים</span></button>
+    ${S.phase==="credit"?`<button data-act="tab" data-v="sign"><b>החתמות</b><span>${st.done}/${S.soldiers.length} הושלמו</span></button>`:""}</div></section>`;
   const signCard=`<section class="card"><div class="row between"><div><div class="eyebrow">תחילת התעסוקה</div><h2>יום החתמות</h2></div><span class="pill ${st.done===S.soldiers.length?"p-ok":"p-warn"}">${st.done}/${S.soldiers.length} הושלמו</span></div>
     <div class="prog" role="img" aria-label="${st.done} מתוך ${S.soldiers.length} הושלמו"><i style="width:${st.done/n*100}%;background:var(--ok)"></i><i style="width:${st.sig/n*100}%;background:var(--warn)"></i><i style="width:${st.missing/n*100}%;background:var(--bad)"></i></div>
     <div class="quick">
@@ -659,6 +660,8 @@ function dietCard(day){ if(!shmapOn()) return ""; const d=dietStats(day); return
 function r1TeamTable(m,list){ const st=S.r1.statuses; const cell=(ss)=>[...st.map(x=>ss.filter(s=>m[s.id]===x.id).length),ss.filter(s=>!m[s.id]).length,ss.length];
   const rows=S.teams.map(t=>[t,cell(list.filter(s=>s.team===t.id))]).filter(([,c])=>c[c.length-1]);
   return `<section class="card" style="padding:0;overflow-x:auto"><table class="tbl r1t"><thead><tr><th>צוות</th>${st.map(x=>`<th>${h(x.name)}</th>`).join("")}<th>לא דווח</th><th>סה״כ</th></tr></thead><tbody>${rows.map(([t,c])=>`<tr><td><span class="dot c${t.color}"></span> ${h(t.name)}</td>${c.map(v=>`<td>${v||"–"}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>כל הפלוגה</td>${cell(list).map(v=>`<td>${v}</td>`).join("")}</tr></tbody></table></section>`; }
+let r1SumOpen=false;
+document.addEventListener("toggle",e=>{ if(e.target.id==="r1sum"){ r1SumOpen=e.target.open; const t=e.target.querySelector("summary>span:last-child"); if(t) t.textContent=r1SumOpen?"הסתרה":"הצגה"; } },true);
 function vR1(c){
   r1Fix();
   if(!shmapOn()) return `<div class="row between"><h1>דוח 1</h1>${S.role==="admin"?`<div class="row" style="gap:6px"><span class="small muted">מצב שמ״פ</span><div class="seg" role="group" aria-label="מצב שמ״פ"><button data-act="shmap" data-on="1" aria-pressed="false">פעיל</button><button data-act="shmap" data-on="0" aria-pressed="true">לא פעיל</button></div></div>`:""}</div>
@@ -673,9 +676,11 @@ function vR1(c){
   <div class="eyebrow" style="margin-top:-6px">${fullDay(day)}${S.company.callup?` · <b style="font-family:var(--body);font-weight:600;color:var(--accent)">${callupTxt(day)}</b>`:""}</div>
   <p class="muted small" style="margin:0">${day===dayKey()?"תמונת המצב של היום.":"המצב ליום "+fmtDay(day)+"."}${last?` עדכון אחרון: ${fmtTime(last.at)}, ${h(last.by)}.`:""}</p>
   ${howto(`${S.company.callup?"":"כדאי להגדיר בהגדרות את תאריך פתיחת הצו, ואז כל יום יסומן כ״יום N לצו״. "}כל עדכון נשמר כרשומה חדשה, והדיווחים של ימים קודמים לא נמחקים. לוחצים על חייל כדי לבחור סטטוס, או ״כולם בבסיס״ ליד שם הצוות.`)}
+  <details class="card r1sum" id="r1sum" ${r1SumOpen?"open":""}><summary><span><b>סיכום היום</b> <span class="muted small">${ACT.filter(x=>PRESENT.has(m[x.id])).length} נוכחים · ${unset} לא דווחו${OFF.length?` · ${OFF.length} לא בשמ״פ`:""}</span></span><span class="muted small">${r1SumOpen?"הסתרה":"הצגה"}</span></summary><div class="view" style="gap:12px;margin-top:12px">
   <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr))">${S.r1.statuses.map(x=>`<div class="stat" style="cursor:default"><b style="color:${R1C[x.color]}">${ACT.filter(s=>m[s.id]===x.id).length}</b><span>${h(x.name)}</span></div>`).join("")}<div class="stat" style="cursor:default"><b>${unset}</b><span>לא דווח</span></div><div class="stat" style="cursor:default"><b>${OFF.length}</b><span>לא בשמ״פ</span></div></div>
   ${r1TeamTable(m,ACT)}
   ${dietCard(day)}
+  </div></details>
   <div class="row"><button class="btn" data-act="r1-xlsx" data-d="${day}">קובץ לשליחה (Excel)</button><button class="btn ghost" data-act="r1-copy" data-d="${day}">העתקה מאתמול למי שלא דווח</button></div>
   <details class="r1-tools"><summary class="btn ghost">עוד: וואטסאפ, CSV, הוספת חייל</summary><div class="row" style="margin-top:8px"><button class="btn ghost" data-act="r1-copytext" data-d="${day}">העתקה כהודעה (וואטסאפ)</button><button class="btn ghost" data-act="r1-csv-day" data-d="${day}">הורדת היום (CSV)</button><button class="btn ghost" data-act="r1-csv-all">הורדת כל ההיסטוריה</button>${canRoster()?`<button class="btn ghost" data-act="add-soldier" data-team="${tf==="all"?"":tf}">הוספת חייל</button>`:""}</div></details>
   <div class="chips"><button class="chip" data-act="r1-t" data-t="all" aria-pressed="${tf==="all"}">כל הפלוגה</button>${S.teams.map(x=>`<button class="chip" data-act="r1-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>
@@ -777,10 +782,15 @@ function vReports(c){
 }
 
 /* ---------- settings ---------- */
+/* settings open as a short index; each part is its own screen, so the phone Back returns to the index */
+function settingsLayout(c){ const vw=$("#view"), idx=$("#setIndex"); if(!idx) return; const secs=[...vw.querySelectorAll(":scope > section.card")]; secs.forEach((x,i)=>{ if(!x.id) x.id="sec-x"+i; });
+  const open=c.sec&&secs.find(x=>x.id==="sec-"+c.sec);
+  if(open){ secs.forEach(x=>x.hidden=x!==open); idx.remove(); const h2=open.querySelector("h2"); vw.querySelector("h1").textContent=h2?h2.textContent:"הגדרות"; if(h2) h2.hidden=true; }
+  else { secs.forEach(x=>x.hidden=true); idx.innerHTML=secs.map(x=>`<button class="li" data-act="set-open" data-sec="${x.id.slice(4)}"><div class="grow"><div class="t">${h(x.querySelector("h2")?.textContent||"")}</div></div><span class="fwd" aria-hidden="true">${ICON.back}</span></button>`).join(""); } }
 function vSettings(){
   return `${backBtn()}<h1>הגדרות</h1>
-  <nav class="chips" aria-label="חלקים בהגדרות">${[["co","הפלוגה"],["teams","צוותים"],["tpl","תבנית ציוד"],["users","משתמשים"],["cos","פלוגות"],["drive","דרייב"],["audit","יומן"],["data","נתונים וגיבוי"]].map(([k,l])=>`<button class="chip" data-act="set-jump" data-sec="${k}">${l}</button>`).join("")}</nav>
-  <section class="card" id="sec-co"><h2>הפלוגה</h2><div class="fgrid"><label class="f">שם הפלוגה<input id="set-name" value="${h(S.company.name)}"></label><label class="f">פנייה בברכת הפתיחה<input id="set-greet" value="${h(S.company.greet)}"></label><label class="f">תאריך פתיחת הצו<input id="set-callup" type="date" value="${h(S.company.callup||"")}"></label></div>${S.company.callup?`<p class="small muted" style="margin:0">היום ${callupTxt(dayKey())} (נפתח ב־${fullDay(S.company.callup)}). דוח 1 מתחיל מהתאריך הזה.</p>`:""}
+  <div class="list" id="setIndex"></div>
+  <section class="card" id="sec-co"><h2>הפלוגה</h2><div class="fgrid"><label class="f">שם הפלוגה<input id="set-name" value="${h(S.company.name)}"></label><label class="f">פנייה בברכה (למי שאין לו שם)<input id="set-greet" value="${h(S.company.greet)}"></label><label class="f">תאריך פתיחת הצו<input id="set-callup" type="date" value="${h(S.company.callup||"")}"></label></div>${S.company.callup?`<p class="small muted" style="margin:0">היום ${callupTxt(dayKey())} (נפתח ב־${fullDay(S.company.callup)}). דוח 1 מתחיל מהתאריך הזה.</p>`:""}
     <div class="row"><span class="small muted">סמל הפלוגה:</span>${S.company.logo&&S.company.logo!=="builtin"?`<img src="${h(S.company.logo)}" alt="" style="height:44px">`:S.company.logo===""?'<span class="small muted">אין</span>':'<span class="logo" aria-hidden="true"></span>'}<label class="mini" style="cursor:pointer">העלאת סמל<input type="file" id="set-logo" accept="image/*" hidden></label>${S.company.logo!==""?'<button class="mini danger" data-act="logo-del">הסרה</button>':""}</div></section>
   <section class="card" id="sec-teams"><h2>הצוותים</h2><p class="muted small" style="margin:0">השמות זמניים. לכל צוות צבע קבוע שמופיע בכל המסכים.</p>
     ${S.teams.map((t,i)=>`<div class="row"><span class="dot c${t.color}" style="width:18px;height:18px"></span><input data-team-name="${t.id}" value="${h(t.name)}" style="flex:1" aria-label="שם צוות ${i+1}"><select data-team-sgt="${t.id}" aria-label="סמל ${h(t.name)}"><option value="">סמל: לא נבחר</option>${soldiersSorted(S.soldiers.filter(x=>x.team===t.id)).map(x=>`<option value="${x.id}" ${t.sgt===x.id?"selected":""}>סמל: ${h(x.name)}</option>`).join("")}</select><select data-team-cmd="${t.id}" aria-label="מפק״ץ ${h(t.name)}"><option value="">מפק״ץ: לא נבחר</option>${soldiersSorted(S.soldiers.filter(x=>x.team===t.id)).map(x=>`<option value="${x.id}" ${t.cmd===x.id?"selected":""}>מפק״ץ: ${h(x.name)}</option>`).join("")}</select><select data-team-stick="${t.id}" aria-label="צבע מדבקה של ${h(t.name)}">${STICK.map(([k,l])=>`<option value="${k}" ${stick(t)[0]===k?"selected":""}>מדבקה ${l}</option>`).join("")}</select></div>`).join("")}
@@ -810,7 +820,7 @@ function vSettings(){
     <button class="btn" data-act="user-add">הוספת משתמש</button>
     <div class="note">הקישור לשליחה: <b dir="ltr">${h(location.origin+location.pathname)}</b> <button class="mini" data-act="copy-link">העתקה</button><br>מי שתוסיף כאן נכנס בו עם אותו חשבון Google ורואה רק את מה שמותר לו.</div>
     <div class="row"><button class="btn ghost" data-act="role" data-r="clerk">תצוגה מקדימה כשלישות</button><button class="btn ghost" data-act="role" data-r="viewer">תצוגה מקדימה כצופה</button></div></section>
-  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 30.11 23:19</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
+  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 30.11 23:33</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
     <div class="row"><button class="btn ghost" data-act="backup">הורדת גיבוי (JSON)</button><label class="btn ghost" style="cursor:pointer">טעינת גיבוי<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
     <div class="row"><button class="btn danger" data-act="wipe">פלוגה ריקה (מחיקת כל הנתונים)</button>${S.sample||!S.soldiers.length?'<button class="btn danger" data-act="reseed">טעינת נתוני הדוגמה</button>':""}</div></section>`;
 }
@@ -1225,10 +1235,10 @@ document.addEventListener("click", async e=>{
     case "asset": closeSheet(); go("asset",{id:D.id}); break;
     case "docs": go("docs",{}); break;
     case "docs-f": c.f=D.f; render(); break;
-    case "settings": go("settings",{}); if(D.sec) setTimeout(()=>document.getElementById("sec-"+D.sec)?.scrollIntoView({behavior:"smooth"}),50); break;
+    case "settings": go("settings",D.sec?{sec:D.sec}:{}); break;
     case "phase": if(D.p===S.phase) break; sheet(`<h2>להעביר את הפלוגה ל${PH[D.p]}?</h2><p class="muted" style="margin:0">השלב משותף לכל המשתמשים: מסך הבית${D.p==="credit"||S.phase==="credit"?" והלשונית השנייה למטה":""} ישתנו אצל כולם. אפשר לחזור בכל רגע.</p><div class="row"><button class="btn" data-act="phase-yes" data-p="${D.p}">כן, להעביר ל${PH[D.p]}</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break;
     case "phase-yes": closeSheet(); S.phase=D.p; save(); render(true); toast(`הפלוגה עברה ל${PH[D.p]}`); break;
-    case "set-jump": document.getElementById("sec-"+D.sec)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}); break;
+    case "set-open": go("settings",{sec:D.sec}); break;
     case "r1-open": { const o=c.open===D.s; c.open=o?null:D.s; render(); break; }
     case "r1-team-base": { const m=r1Day(D.d); let n=0; S.soldiers.filter(s=>inR1(s)&&s.team===D.t&&!m[s.id]).forEach(s=>{ S.r1.log.push({id:uid("r"),date:D.d,soldier:s.id,status:"base",note:r1Notes(D.d)[s.id]||"",at:new Date().toISOString(),by:r1By()}); n++; }); save(); render(); toast(n?`${n} חיילים סומנו בבסיס`:"כל הצוות כבר דווח"); break; }
     case "jump-rail": $("#rail").scrollIntoView({behavior:"smooth"}); break;
@@ -1434,7 +1444,7 @@ let lastW=0, resizeT=0; window.addEventListener("resize",()=>{ if(window.innerWi
 /* ============ boot: sign-in, company, role, live data ============ */
 const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(_){ } }};
 function logoHtml(big){ const l=LS.get("pluga.logo"); if(!l) return ""; if(l==="builtin") return `<span class="logo big full" aria-hidden="true"></span>`; return `<img src="${h(l)}" alt="" style="max-width:170px;max-height:130px;margin:0 auto 4px;display:block">`; }
-gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען…</h1>`);
+gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען…</h1><div class="spin" aria-hidden="true"></div>`);
 const SHARE=new URLSearchParams(location.search).get("share");
 let booted=false;
 if(SHARE) showShare(SHARE); else { getRedirectResult(auth).catch(()=>{}); onAuthStateChanged(auth, onUser); }
@@ -1455,7 +1465,7 @@ async function onUser(user){
   if(booted) return;
   if(!user.emailVerified){ gate(`<h1>אישור כתובת המייל</h1><p style="margin:0">שלחנו מייל אימות ל־<b dir="ltr">${h(user.email)}</b>. לחצו על הקישור שבמייל (בדקו גם בספאם), ואז על ״אישרתי״.</p><button class="btn wide" data-act="verify-done">אישרתי</button><div class="row" style="justify-content:center"><button class="btn ghost" data-act="verify-resend">שליחה מחדש</button><button class="btn ghost" data-act="logout">יציאה</button></div>`); return; }
   booted=true;
-  gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען נתונים…</h1>`);
+  gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען נתונים…</h1><div class="spin" aria-hidden="true"></div>`);
   ME={email:user.email.toLowerCase(), name:user.displayName||user.email, role:null, owner:false};
   let {list,owner}=await myCompanies(user); ME.owner=owner;
   if(owner && !list.length){
@@ -1475,7 +1485,7 @@ async function onUser(user){
 async function enterCompany(c){
   if(!c) return;
   CID=c.cid; ME.role=c.role; ME.title=c.title||""; ME.uname=c.uname||""; ME.team=c.team||""; getDoc(doc(fdb,"companies",c.cid,"members",ME.email)).then(x=>{ if(x.exists()){ const m=x.data(); if(m.name) ME.uname=m.name; ME.team=m.team||ME.team; if(S) render(); } }).catch(()=>{}); LS.set("pluga.cid",c.cid);
-  gate(`<div class="eyebrow">${h(c.name)}</div><h1>טוען נתונים…</h1>`);
+  gate(`<div class="eyebrow">${h(c.name)}</div><h1>טוען נתונים…</h1><div class="spin" aria-hidden="true"></div>`);
   const metaExists=await subscribe();
   S.role=ME.role;
   if(ME.role==="admin") watchUsers();
