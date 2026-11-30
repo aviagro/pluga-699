@@ -472,9 +472,8 @@ function vHome(){
   const phSeg=`<div class="seg" role="group" aria-label="שלב">${["draft","ongoing","credit"].map(k=>`<button data-act="phase" data-p="${k}" aria-pressed="${S.phase===k||(!PH[S.phase]&&k==="ongoing")}">${PH[k]}</button>`).join("")}</div>`;
   const ph=PH[S.phase]?S.phase:"ongoing"; const kpis=`<div class="home-kpis">${gstat(weapons,"weapon")}${gstat(zalam,"zalam")}</div>`;
   const acts=`<div class="actions3"><button data-act="pick-sign">${ICON.pen}<b>החתמה</b></button><button data-act="pick-dep">${ICON.dep}<b>הפקדה</b></button><button data-act="pick-credit">${ICON.credit}<b>זיכוי</b></button></div>`;
-  return `<div class="hello"><div><div class="eyebrow">${new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"})}</div><h1>${greet()}, ${h((ME.uname||"").trim().split(/\s+/)[0]||ME.title||S.company.greet)}.</h1></div>${phSeg}</div>
+  return `${acts}<div class="hello"><div><div class="eyebrow">${new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"})}</div><h1>${greet()}, ${h((ME.uname||"").trim().split(/\s+/)[0]||ME.title||S.company.greet)}.</h1></div>${phSeg}</div>
     ${S.sample?`<div class="note">אלה נתוני דוגמה עם שמות בדויים. בהגדרות אפשר לנקות אותם ולהזין את הפלוגה האמיתית.</div>`:""}
-    ${acts}
     ${nightCard(false)}
     ${ph==="draft"?signCard+kpis+ongoing:ph==="credit"?creditCard+kpis+ongoing:kpis+ongoing+signCard}
     ${dietCard(dayKey())}`;
@@ -811,7 +810,7 @@ function vSettings(){
     <button class="btn" data-act="user-add">הוספת משתמש</button>
     <div class="note">הקישור לשליחה: <b dir="ltr">${h(location.origin+location.pathname)}</b> <button class="mini" data-act="copy-link">העתקה</button><br>מי שתוסיף כאן נכנס בו עם אותו חשבון Google ורואה רק את מה שמותר לו.</div>
     <div class="row"><button class="btn ghost" data-act="role" data-r="clerk">תצוגה מקדימה כשלישות</button><button class="btn ghost" data-act="role" data-r="viewer">תצוגה מקדימה כצופה</button></div></section>
-  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 30.11 22:52</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
+  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 30.11 23:19</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
     <div class="row"><button class="btn ghost" data-act="backup">הורדת גיבוי (JSON)</button><label class="btn ghost" style="cursor:pointer">טעינת גיבוי<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
     <div class="row"><button class="btn danger" data-act="wipe">פלוגה ריקה (מחיקת כל הנתונים)</button>${S.sample||!S.soldiers.length?'<button class="btn danger" data-act="reseed">טעינת נתוני הדוגמה</button>':""}</div></section>`;
 }
