@@ -320,6 +320,8 @@ function goRoot(v,p){ const same=cur().v===v&&stack.length===(v==="home"?1:2); s
 /* the phone's Back button (and the iPhone edge swipe) steps back inside the app instead of leaving it:
    while there is somewhere to go back to (an inner screen or an open sheet) one extra history entry is kept */
 let histArmed=false, histSkip=false; try{ history.scrollRestoration="manual"; }catch(_){ }
+/* the narrowest phones get a shorter search hint so it is never cut */
+(()=>{ const q=document.getElementById("q"); if(!q) return; const mq=matchMedia("(max-width:359px)"); const f=()=>{ q.placeholder=mq.matches?"חיפוש":"שם או מספר"; }; f(); mq.addEventListener?.("change",f); })();
 const sheetOpen=()=>!!document.getElementById("sheetHost")?.firstElementChild;
 function syncHist(){ const need=stack.length>1||sheetOpen();
   if(need&&!histArmed){ try{ history.pushState({pluga:1},""); histArmed=true; }catch(_){ } }
@@ -851,7 +853,7 @@ function vSettings(){
     <button class="btn" data-act="user-add">הוספת משתמש</button>
     <div class="note">הקישור לשליחה: <b dir="ltr">${h(location.origin+location.pathname)}</b> <button class="mini" data-act="copy-link">העתקה</button><br>מי שתוסיף כאן נכנס בו עם אותו חשבון Google ורואה רק את מה שמותר לו.</div>
     <div class="row"><button class="btn ghost" data-act="role" data-r="clerk">תצוגה מקדימה כשלישות</button><button class="btn ghost" data-act="role" data-r="viewer">תצוגה מקדימה כצופה</button></div></section>
-  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 01.12 08:27</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
+  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 01.12 11:09</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
     <div class="row"><button class="btn ghost" data-act="backup">הורדת גיבוי (JSON)</button><label class="btn ghost" style="cursor:pointer">טעינת גיבוי<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
     <div class="row"><button class="btn danger" data-act="wipe">פלוגה ריקה (מחיקת כל הנתונים)</button>${S.sample||!S.soldiers.length?'<button class="btn danger" data-act="reseed">טעינת נתוני הדוגמה</button>':""}</div></section>`;
 }

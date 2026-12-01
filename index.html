@@ -430,6 +430,19 @@ details.r1sum summary{min-height:44px}
 .login .links .link{min-height:44px;padding:0 6px;text-decoration:none;color:var(--fg);font-weight:500}
 .login .foot{margin:18px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
 .login .logo.big{margin:0 auto}
+/* fit every screen: no fixed minimums that push past the edge */
+.actions3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions3 button{min-width:0}
+.actions3 button small{white-space:normal;text-align:center;line-height:1.25}
+@media (max-width:359px){.actions3{gap:8px}.actions3 button{aspect-ratio:auto;height:auto;min-height:96px}.actions3 button b{font-size:1rem}}
+.li .t,.li .s{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.grow{min-width:0}
+.sheet{max-height:92vh;max-height:92dvh}
+@media (max-width:700px){.results{max-height:calc(100dvh - var(--hdrb,120px) - 90px)}}
+img,svg,video,canvas{max-width:100%}
+.li .s .pill{white-space:normal;max-width:100%}
+/* phone on its side: short screen, keep the actions compact */
+@media (max-height:500px) and (orientation:landscape){.actions3 button{aspect-ratio:auto;height:auto;min-height:72px;flex-direction:row;gap:10px}.actions3 button svg{width:24px;height:24px}}
 /* phone tables: tighter cells */
 @media (max-width:600px){th,td{padding:8px 8px}table{font-size:14px}}
 .tbl.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 30px);mask-image:linear-gradient(to left,transparent 0,#000 30px)}
@@ -456,6 +469,6 @@ details.r1sum summary{min-height:44px}
 
 <script src="vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
 <script src="vendor/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
-<script type="module" src="app.js?v=9ba6d7c377"></script>
+<script type="module" src="app.js?v=196bff4afc"></script>
 
 </body></html>
