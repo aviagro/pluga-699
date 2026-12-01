@@ -344,6 +344,73 @@ details.r1sum summary::-webkit-details-marker{display:none}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);margin:4px auto 0}
 @media (prefers-reduced-motion:no-preference){.spin{animation:spin .8s linear infinite}}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== design language v2: calm surfaces, one accent, clear hierarchy =====
+   spacing 4/8/12/16/24 · radius 14 groups, pill controls · type 13/14/16/20/30 · colour only for action or state */
+#view{max-width:860px;margin-inline:auto;gap:20px}
+h1{font-size:clamp(1.7rem,6.4vw,2.05rem);font-weight:700;letter-spacing:-.02em;line-height:1.1}
+h2{font-size:1.15rem;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.card{background:var(--surface);border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px;padding:16px;gap:12px}
+.sold-head{border-top:3px solid var(--c)}
+.card .list,.card .items,.card .tbl{border:0;border-radius:0;background:transparent;margin-inline:-16px;border-top:1px solid var(--line)}
+.card .list .li{padding-inline:16px}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tbl{border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px}
+.btn.ghost,.btn.danger,.mini,.chip,.iconbtn,.r1 button,.r1-tools summary.btn{background:var(--sunk);border-color:transparent}
+.btn.ghost:hover,.mini:hover,.chip:hover{background:color-mix(in srgb,var(--sunk) 80%,var(--fg) 8%)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg{background:var(--sunk);border:0;padding:3px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgb(0 0 0/.18)}
+.search input{background:var(--sunk);border-color:transparent}
+.pill{border:0;background:var(--sunk);color:var(--muted)}
+.pill.p-ok{background:var(--ok-soft);color:var(--ok)}
+.pill.p-info{background:var(--info-soft);color:var(--info)}
+.note{border:0;padding:0;background:none}
+.stats{border-radius:12px}
+.eyebrow{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* filter bar: team picker + status chips on one line */
+.fbar{display:flex;gap:8px;align-items:center;min-width:0}
+.fbar .chips{flex:1;min-width:0}
+.tsel{flex:none;position:relative}
+.tsel select{appearance:none;-webkit-appearance:none;background:var(--sunk);border:0;border-radius:99px;min-height:44px;padding:0 14px 0 32px;font-weight:600;font-size:14px;color:var(--fg);max-width:150px}
+.tsel::after{content:"";position:absolute;left:14px;top:50%;width:7px;height:7px;border-left:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(-45deg);pointer-events:none}
+/* home */
+.actions3 button{gap:6px;border-radius:16px}
+.actions3 button small{font-size:13px;font-weight:500;opacity:.9}
+.phase-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;border:0;background:var(--sunk);font:inherit;font-size:14px;cursor:pointer;color:var(--fg)}
+.phase-btn .muted{margin-inline-start:4px;text-decoration:underline;text-underline-offset:3px}
+.count{min-width:34px;height:28px;padding:0 8px;border-radius:99px;display:inline-grid;place-items:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;flex:none}
+.count.c-bad{background:var(--bad);color:var(--surface)}
+.count.c-warn{background:var(--warn);color:var(--surface)}
+.num{font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+.li .s b{font-weight:600}
+/* group headings above lists (teams, report groups, settings groups) */
+.grp-h{font-size:14px;color:var(--muted);font-weight:600;padding:0 4px;min-height:28px;display:flex;align-items:center;gap:8px}
+details.adv summary{list-style:none;cursor:pointer;min-height:44px}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::after{content:"הצגה";margin-inline-start:auto;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+details.adv[open] summary::after{content:"הסתרה"}
+details.adv .list{margin-top:6px}
+/* soldier */
+details.more summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-inline-start:4px}
+details.more[open] summary::after{transform:rotate(135deg)}
+.match{display:inline-flex;align-items:center;gap:4px}
+.item .mini{width:auto;padding:0 14px;font-size:14px}
+.cta-bar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:5;order:9}
+.cta-bar .btn{box-shadow:0 8px 24px rgb(0 0 0/.18)}
+/* deposit: the search is the action */
+.searchlike{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:0;background:var(--sunk);color:var(--muted);font:inherit;text-align:right;cursor:pointer}
+.searchlike svg{width:20px;height:20px;flex:none;color:var(--fg)}
+.searchlike span{flex:1}
+button[disabled].li{opacity:1;cursor:default}
+details.howto summary{min-height:44px}
+details.r1sum summary{min-height:44px}
+.li[aria-current="true"] .t{font-weight:700}
+@media (min-width:700px){.actions3 button{height:140px}}
+.kv button.link{min-height:44px;padding:0 2px;display:inline-flex;align-items:center}
 /* phone tables: tighter cells */
 @media (max-width:600px){th,td{padding:8px 8px}table{font-size:14px}}
 .tbl.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 30px);mask-image:linear-gradient(to left,transparent 0,#000 30px)}
@@ -370,6 +437,6 @@ details.r1sum summary::-webkit-details-marker{display:none}
 
 <script src="vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
 <script src="vendor/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
-<script type="module" src="app.js?v=1555a1f48b"></script>
+<script type="module" src="app.js?v=1a33125bbf"></script>
 
 </body></html>
