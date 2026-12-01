@@ -1,7 +1,7 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://firebaseinstallations.googleapis.com https://apis.google.com https://accounts.google.com https://www.google.com; frame-src https://pluga-2c049.firebaseapp.com https://accounts.google.com https://apis.google.com https://content.googleapis.com https://www.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f1efea"><meta name="robots" content="noindex"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>מנהלת הפלוגה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=Frank+Ruhl+Libre:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap">
 <style>
 /* Layout: sticky header (company + global search) over one working view; bottom tab bar on phones; dashboard = main column + side rail of faulty gear on tablets */
 :root{
@@ -9,8 +9,8 @@
   --accent:#b3261e; --accent-fg:#ffffff; --accent-soft:#f7dcd5;
   --ok:#23773f; --ok-soft:#d8eedf; --warn:#9a5d06; --warn-soft:#f6e7cc; --bad:#a72e2e; --bad-soft:#f6dada; --info:#28588a; --info-soft:#d9e6f3;
   --t1:#2563a8; --t2:#b83a32; --t3:#2f7a45; --t4:#bd7408; --t5:#6c46a8; --t6:#167a7a; --t7:#8a5a2b; --t8:#5b6470;
-  --display:"Secular One","IBM Plex Sans Hebrew",Arial,sans-serif;
-  --body:"IBM Plex Sans Hebrew","Segoe UI",Arial,sans-serif;
+  --display:"Heebo","Segoe UI",Arial,sans-serif;
+  --body:"Heebo","Segoe UI",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -176,7 +176,7 @@ details.sect summary::-webkit-details-marker{display:none}
   --bg:#f1efea; --surface:#f8f7f3; --sunk:#e7e4dc; --fg:#181713; --muted:#6b675e; --line:rgb(24 23 19/.14);
   --accent:#c4221a; --accent-fg:#ffffff; --accent-soft:#f6dcd8;
   --display:"Heebo","Segoe UI",Arial,sans-serif; --body:"Heebo","Segoe UI",Arial,sans-serif;
-  --serif:"Frank Ruhl Libre",Georgia,serif;
+  --serif:var(--body);
   --r:6px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -264,6 +264,189 @@ th{background:var(--surface)}
 @media (max-width:700px){
   .results{position:fixed;inset-inline:max(12px,env(safe-area-inset-left,0px));top:calc(var(--hdrb,120px) + 4px);max-height:calc(100vh - var(--hdrb,120px) - 90px)}
 }
+/* ===== UX pass (Dec 2026): readable sizes, 44px targets, motion, status-only colours ===== */
+.small{font-size:14px}
+.li .s,.item .meta{font-size:14px}
+.pill{font-size:13px}
+.eyebrow{font-size:14px;font-weight:400}
+.brand small,.hello .muted{font-weight:400;font-size:13px}
+.eyebrow,.res-h,th,.kv span,label.f{font-size:13px}
+nav.tabs button{font-size:13px;gap:3px}
+.back{min-height:44px;padding-inline:2px 10px}
+.mini{min-height:44px;padding:8px 14px;font-size:14px}
+.item .mini{width:44px;height:44px;padding:0;justify-content:center}
+.item .mini svg{width:18px;height:18px}
+.chip{min-height:44px;font-size:14px}
+.r1 button{min-height:44px;font-size:14px}
+#r1date{min-height:44px!important}
+.btn[disabled]{opacity:1;background:var(--sunk);border-color:var(--sunk);color:var(--muted)}
+/* main actions: brand red, ink and blue, never the status greens/ambers */
+.actions3 button b{font-size:1.15rem}
+/* scrollable filter rows show that there is more */
+.chips{scroll-snap-type:x proximity}
+.chips.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 36px);mask-image:linear-gradient(to left,transparent 0,#000 36px)}
+.chips.more.end{-webkit-mask-image:none;mask-image:none}
+.seg.full{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:100%}
+.seg.full button{padding:9px 2px;min-height:44px}
+/* team group headers in long lists */
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp-h{display:flex;align-items:center;gap:8px;font-weight:600;padding:4px 2px 0}
+.grp-h .muted{font-weight:400;margin-inline-start:auto}
+/* "how it works" notes fold away */
+details.howto{font-size:14px;color:var(--muted)}
+details.howto summary{cursor:pointer;color:var(--fg);font-weight:500;min-height:32px;display:inline-flex;align-items:center;gap:6px;list-style:none}
+details.howto summary::-webkit-details-marker{display:none}
+details.howto summary::before{content:"?";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid currentColor;font-size:12px}
+details.howto p{margin:4px 0 0}
+/* דוח 1: one line per soldier, choices open on tap */
+.r1-line{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:right;cursor:pointer;min-height:44px}
+.r1-line .grow{flex:1;min-width:0}
+.r1-line .nm{font-weight:500}
+.r1-cur{border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
+.r1-cur.on{color:var(--surface);border-color:transparent}
+.r1-row{padding:8px 14px}
+.r1-tools summary{cursor:pointer;list-style:none}
+.r1-tools summary::-webkit-details-marker{display:none}
+/* sticky error toast */
+.toast.sticky{background:var(--bad);color:var(--surface);cursor:pointer}
+.toast.sticky::after{content:"  ·  סגירה";opacity:.8}
+/* sheets: grab handle, slide up, drag down to close */
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 2px;flex:none}
+@media (min-width:700px){.grab{display:none}}
+.sheet{transition:transform .2s ease}
+/* success mark after a signature */
+.donefx{position:fixed;inset:0;display:grid;place-items:center;z-index:70;pointer-events:none}
+.donefx span{width:120px;height:120px;border-radius:50%;background:var(--ok);color:var(--surface);display:grid;place-items:center;box-shadow:0 12px 40px rgb(0 0 0/.25)}
+.donefx svg{width:64px;height:64px}
+@media (prefers-reduced-motion:no-preference){
+  .view.nav-fwd{animation:navFwd .18s ease-out}
+  .view.nav-back{animation:navBack .18s ease-out}
+  .view.nav-tab{animation:navFade .14s ease-out}
+  .scrim{animation:navFade .18s ease-out}
+  .sheet{animation:sheetUp .24s cubic-bezier(.2,.8,.2,1)}
+  @media (min-width:700px){.sheet{animation:sheetPop .18s ease-out}}
+  .toast{animation:toastIn .2s ease-out}
+  .donefx span{animation:doneIn .9s ease-out forwards}
+  details.howto[open] p,.r1-row .r1{animation:navFade .15s ease-out}
+}
+@keyframes navFwd{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes navBack{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes navFade{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sheetPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes doneIn{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.05);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+.brand{min-height:44px;justify-content:center}
+.seg button{min-height:44px}
+.fwd svg{transform:scaleX(-1);color:var(--muted)}
+details.r1sum summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+details.r1sum summary::-webkit-details-marker{display:none}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);margin:4px auto 0}
+@media (prefers-reduced-motion:no-preference){.spin{animation:spin .8s linear infinite}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== design language v2: calm surfaces, one accent, clear hierarchy =====
+   spacing 4/8/12/16/24 · radius 14 groups, pill controls · type 13/14/16/20/30 · colour only for action or state */
+#view{max-width:860px;margin-inline:auto;gap:20px}
+h1{font-size:clamp(1.7rem,6.4vw,2.05rem);font-weight:700;letter-spacing:-.02em;line-height:1.1}
+h2{font-size:1.15rem;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.card{background:var(--surface);border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px;padding:16px;gap:12px}
+.sold-head{border-top:3px solid var(--c)}
+.card .list,.card .items,.card .tbl{border:0;border-radius:0;background:transparent;margin-inline:-16px;border-top:1px solid var(--line)}
+.card .list .li{padding-inline:16px}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tbl{border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px}
+.btn.ghost,.btn.danger,.mini,.chip,.iconbtn,.r1 button,.r1-tools summary.btn{background:var(--sunk);border-color:transparent}
+.btn.ghost:hover,.mini:hover,.chip:hover{background:color-mix(in srgb,var(--sunk) 80%,var(--fg) 8%)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg{background:var(--sunk);border:0;padding:3px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgb(0 0 0/.18)}
+.search input{background:var(--sunk);border-color:transparent}
+.pill{border:0;background:var(--sunk);color:var(--muted)}
+.pill.p-ok{background:var(--ok-soft);color:var(--ok)}
+.pill.p-info{background:var(--info-soft);color:var(--info)}
+.note{border:0;padding:0;background:none}
+.stats{border-radius:12px}
+.eyebrow{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* filter bar: team picker + status chips on one line */
+.fbar{display:flex;gap:8px;align-items:center;min-width:0}
+.fbar .chips{flex:1;min-width:0}
+.tsel{flex:none;position:relative}
+.tsel select{appearance:none;-webkit-appearance:none;background:var(--sunk);border:0;border-radius:99px;min-height:44px;padding:0 14px 0 32px;font-weight:600;font-size:14px;color:var(--fg);max-width:150px}
+.tsel::after{content:"";position:absolute;left:14px;top:50%;width:7px;height:7px;border-left:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(-45deg);pointer-events:none}
+/* home */
+.actions3 button{gap:6px;border-radius:16px}
+.actions3 button small{font-size:13px;font-weight:500;opacity:.9}
+.phase-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;border:0;background:var(--sunk);font:inherit;font-size:14px;cursor:pointer;color:var(--fg)}
+.phase-btn .muted{margin-inline-start:4px;text-decoration:underline;text-underline-offset:3px}
+.count{min-width:34px;height:28px;padding:0 8px;border-radius:99px;display:inline-grid;place-items:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;flex:none}
+.count.c-bad{background:var(--bad);color:var(--surface)}
+.count.c-warn{background:var(--warn);color:var(--surface)}
+.num{font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+.li .s b{font-weight:600}
+/* group headings above lists (teams, report groups, settings groups) */
+.grp-h{font-size:14px;color:var(--muted);font-weight:600;padding:0 4px;min-height:28px;display:flex;align-items:center;gap:8px}
+details.adv summary{list-style:none;cursor:pointer;min-height:44px}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::after{content:"הצגה";margin-inline-start:auto;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+details.adv[open] summary::after{content:"הסתרה"}
+details.adv .list{margin-top:6px}
+/* soldier */
+details.more summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-inline-start:4px}
+details.more[open] summary::after{transform:rotate(135deg)}
+.match{display:inline-flex;align-items:center;gap:4px}
+.item .mini{width:auto;padding:0 14px;font-size:14px}
+.cta-bar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:5;order:9}
+.cta-bar .btn{box-shadow:0 8px 24px rgb(0 0 0/.18)}
+/* deposit: the search is the action */
+.searchlike{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:0;background:var(--sunk);color:var(--muted);font:inherit;text-align:right;cursor:pointer}
+.searchlike svg{width:20px;height:20px;flex:none;color:var(--fg)}
+.searchlike span{flex:1}
+button[disabled].li{opacity:1;cursor:default}
+details.howto summary{min-height:44px}
+details.r1sum summary{min-height:44px}
+.li[aria-current="true"] .t{font-weight:700}
+@media (min-width:700px){.actions3 button{height:140px}}
+.kv button.link{min-height:44px;padding:0 2px;display:inline-flex;align-items:center}
+/* sign-in */
+#view > section.card:has(.login){background:transparent;border:0;box-shadow:none;margin-top:12px}
+.login{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:100%;max-width:360px;margin:0 auto;text-align:center}
+.login h1{margin:0 0 10px;font-size:clamp(2rem,9vw,2.4rem)}
+.login .eyebrow{margin-bottom:-8px}
+.login .g-btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);gap:10px;min-height:52px;font-weight:600}
+.login .g-btn svg{width:20px;height:20px;flex:none}
+.login .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}
+.login .or::before,.login .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.login .igroup{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.login .igroup input{border:0;border-radius:0;background:transparent;min-height:52px;padding:0 16px;font-size:17px;text-align:right}
+.login .igroup input::placeholder{text-align:right}
+.login .igroup input+input{border-top:1px solid var(--line)}
+.login .igroup input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.login .btn{min-height:52px}
+.login .links{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted)}
+.login .links .link{min-height:44px;padding:0 6px;text-decoration:none;color:var(--fg);font-weight:500}
+.login .foot{margin:18px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+.login .logo.big{margin:0 auto}
+/* fit every screen: no fixed minimums that push past the edge */
+.actions3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions3 button{min-width:0}
+.actions3 button small{white-space:normal;text-align:center;line-height:1.25}
+@media (max-width:359px){.actions3{gap:8px}.actions3 button{aspect-ratio:auto;height:auto;min-height:96px}.actions3 button b{font-size:1rem}}
+.li .t,.li .s{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.grow{min-width:0}
+.sheet{max-height:92vh;max-height:92dvh}
+@media (max-width:700px){.results{max-height:calc(100dvh - var(--hdrb,120px) - 90px)}}
+img,svg,video,canvas{max-width:100%}
+.li .s .pill{white-space:normal;max-width:100%}
+/* phone on its side: short screen, keep the actions compact */
+@media (max-height:500px) and (orientation:landscape){.actions3 button{aspect-ratio:auto;height:auto;min-height:72px;flex-direction:row;gap:10px}.actions3 button svg{width:24px;height:24px}}
+/* phone tables: tighter cells */
+@media (max-width:600px){th,td{padding:8px 8px}table{font-size:14px}}
+.tbl.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 30px);mask-image:linear-gradient(to left,transparent 0,#000 30px)}
+.tbl.more.end{-webkit-mask-image:none;mask-image:none}
 </style>
 </head><body>
 
@@ -273,7 +456,7 @@ th{background:var(--surface)}
     <div class="brandwrap"><span class="logo" aria-hidden="true"></span><button class="brand" id="brand" aria-label="לדשבורד"><b id="coName">פלוגה</b><small id="coSub"></small></button></div>
     <div class="search" id="searchWrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="חיפוש: שם, מ״א, מספר נשק או צל״ם" autocomplete="off" aria-label="חיפוש כללי">
+      <input id="q" type="search" placeholder="שם או מספר" autocomplete="off" aria-label="חיפוש חייל, מספר אישי, מספר נשק או צל״ם">
       <div class="results" id="results" hidden></div>
     </div>
     <button class="iconbtn" id="gear" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -282,10 +465,10 @@ th{background:var(--surface)}
 <main class="wrap"><div id="view" class="view"></div></main>
 <nav class="tabs" id="tabs"><div class="in" id="tabsIn"></div></nav>
 <div id="sheetHost"></div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
 <script src="vendor/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
-<script type="module" src="app.js?v=dba913bd36"></script>
+<script type="module" src="app.js?v=196bff4afc"></script>
 
 </body></html>

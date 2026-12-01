@@ -85,7 +85,7 @@ function flush(){
   for(let i=0;i<ops.length;i+=FLUSH_N){
     const b=writeBatch(fdb);
     ops.slice(i,i+FLUSH_N).forEach(([k,p,v,e])=>{ const r=doc(fdb,B(p)); k==="set"?b.set(r,v):b.delete(r); b.set(doc(fdb,B("audit/"+e.id)),e); });
-    b.commit().catch(e=>{ console.error(e); toast(e.code==="permission-denied"?"השינוי לא נשמר: אין לך הרשאה לפעולה הזו":"השינוי לא נשמר. נסו שוב"); });
+    b.commit().catch(e=>{ console.error(e); toast(e.code==="permission-denied"?"השינוי לא נשמר: אין לך הרשאה לפעולה הזו":"השינוי לא נשמר. בדקו חיבור ונסו שוב",0); });
   }
   updNet(); pushShares(); driveSync(false);
 }
@@ -314,13 +314,30 @@ function applyTemplate(s){ let n=0; S.template.forEach(tp=>{ if(s.items.some(i=>
 /* ============ navigation ============ */
 let stack=[{v:"home"}]; let draftSig={};
 const cur = () => stack[stack.length-1];
-function go(v,p){ stack.push({v,...p}); render(true); }
-function goRoot(v,p){ stack=[{v:"home"}]; if(v!=="home") stack.push({v,...p}); render(true); }
+let navDir="";
+function go(v,p){ cur().y=window.scrollY; stack.push({v,...p}); navDir="fwd"; render(true); }
+function goRoot(v,p){ const same=cur().v===v&&stack.length===(v==="home"?1:2); stack=[{v:"home"}]; if(v!=="home") stack.push({v,...p}); navDir=same?"":"tab"; render(true); }
+/* the phone's Back button (and the iPhone edge swipe) steps back inside the app instead of leaving it:
+   while there is somewhere to go back to (an inner screen or an open sheet) one extra history entry is kept */
+let histArmed=false, histSkip=false; try{ history.scrollRestoration="manual"; }catch(_){ }
+/* the narrowest phones get a shorter search hint so it is never cut */
+(()=>{ const q=document.getElementById("q"); if(!q) return; const mq=matchMedia("(max-width:359px)"); const f=()=>{ q.placeholder=mq.matches?"חיפוש":"שם או מספר"; }; f(); mq.addEventListener?.("change",f); })();
+const sheetOpen=()=>!!document.getElementById("sheetHost")?.firstElementChild;
+function syncHist(){ const need=stack.length>1||sheetOpen();
+  if(need&&!histArmed){ try{ history.pushState({pluga:1},""); histArmed=true; }catch(_){ } }
+  else if(!need&&histArmed){ histArmed=false; histSkip=true; history.back(); } }
+window.addEventListener("popstate",()=>{ if(histSkip){ histSkip=false; return; } histArmed=false;
+  if(sheetOpen()) closeSheet(); else if(S&&stack.length>1) back(); syncHist(); });
+function markScrollers(){ document.querySelectorAll(".chips,.tbl").forEach(el=>{ const more=el.scrollWidth>el.clientWidth+4; el.classList.toggle("more",more); if(more) el.classList.toggle("end",Math.abs(el.scrollLeft)+el.clientWidth>=el.scrollWidth-4); }); }
+document.addEventListener("scroll",e=>{ const el=e.target; if(el.classList&&(el.classList.contains("chips")||el.classList.contains("tbl"))) el.classList.toggle("end",Math.abs(el.scrollLeft)+el.clientWidth>=el.scrollWidth-4); },true);
+window.addEventListener("resize",()=>markScrollers());
 const LOGO_DEFAULT="";
 function applyLogo(){ const el=document.querySelector(".brandwrap .logo"); if(!el) return; const l=S.company.logo===undefined?LOGO_DEFAULT:S.company.logo;
   el.hidden=!l; el.style.cssText = l && l!=="builtin" ? `background:url("${l}") center/contain no-repeat;-webkit-mask:none;mask:none;aspect-ratio:1/1;width:40px` : ""; }
-function back(){ if(stack.length>1) stack.pop(); render(true); }
+function back(){ if(stack.length>1) stack.pop(); navDir="back"; const y=cur().y; render(true); if(y) window.scrollTo(0,y); }
 const ROLE_TABS = {admin:["home","sign","dep","credit","gear","reports"],clerk:["r1"],sgt:["sgt"],viewer:["reports"]};
+/* admins: the day's main job (signing or crediting) + דוח 1 get their own tabs */
+const roleTabs = r => r==="admin" ? ["home",S?.phase==="credit"?"credit":"sign","dep","r1","gear","reports"] : ROLE_TABS[r];
 const TAB = {sgt:["דוח צל״ם והעברות",ICON.box],home:["בית",ICON.home],sign:["החתמה",ICON.pen],dep:["הפקדה",ICON.dep],credit:["זיכוי",ICON.credit],gear:["ציוד",ICON.box],r1:["דוח 1",ICON.list],reports:["דוחות",ICON.chart]};
 function allowed(v){ if(S.role==="admin") return true; if(S.role==="clerk") return v==="r1"; if(S.role==="sgt") return v==="sgt"; return v==="reports"; }
 
@@ -336,17 +353,20 @@ function render(scrollTop){ applyTeamColors();
   const c=cur(); const y=window.scrollY;
   $("#coName").textContent=S.company.name; applyLogo();
   $("#coSub").textContent = PH[S.phase]||"שוטף";
-  $("#roleBar").innerHTML = `<div class="rolebar" style="background:var(--sunk);color:var(--muted);font-weight:500">מחובר כ־<b dir="ltr">${h(ME.email)}</b>${COMPANIES.length>1?` · ${h(COMPANIES.find(c=>c.cid===CID)?.name||"")} · <button class="link" data-act="switch-co">החלפת פלוגה</button>`:""} · <button class="link" data-act="logout">החלפת משתמש</button></div>` + (S.role==="admin" ? "" : ME.role==="admin" ? `<div class="rolebar">תצוגה מקדימה כ${S.role==="clerk"?"שלישות (דוח 1 בלבד)":"צופה (צפייה בלבד)"} · <button class="link" data-act="role-admin">חזרה למ״פ</button></div>` : `<div class="rolebar">${h(ME.name)} · ${S.role==="clerk"?"שלישות: דוח 1":"צפייה בלבד"} · <button class="link" data-act="logout">יציאה</button></div>`) + (ME.role==="admin"&&S.drive?.id&&!S.sample&&drivePending().length&&!gTok?`<div class="rolebar" style="background:var(--info-soft);color:var(--info)">${drivePending().length} מסמכים חתומים מחכים לשמירה בדרייב · <button class="link" data-act="drive-sync">שמירה עכשיו</button></div>`:"") + `<div class="rolebar" id="net" style="background:var(--info-soft);color:var(--info)" ${navigator.onLine?"hidden":""}>אין חיבור לאינטרנט. אפשר להמשיך לעבוד, והכל יסתנכרן כשהחיבור יחזור.</div>`;
+  $("#roleBar").innerHTML = (S.role==="admin" ? "" : ME.role==="admin" ? `<div class="rolebar">תצוגה מקדימה כ${S.role==="clerk"?"שלישות (דוח 1 בלבד)":"צופה (צפייה בלבד)"} · <button class="link" data-act="role-admin">חזרה למ״פ</button></div>` : `<div class="rolebar">${h(ME.uname||ME.name)} · ${S.role==="clerk"?"שלישות: דוח 1":S.role==="sgt"?"סמל":"צפייה בלבד"}${COMPANIES.length>1?` · <button class="link" data-act="switch-co">החלפת פלוגה</button>`:""} · <button class="link" data-act="logout">יציאה</button></div>`) + (ME.role==="admin"&&S.drive?.id&&!S.sample&&drivePending().length&&!gTok?`<div class="rolebar" style="background:var(--info-soft);color:var(--info)">${drivePending().length} מסמכים חתומים מחכים לשמירה בדרייב · <button class="link" data-act="drive-sync">שמירה עכשיו</button></div>`:"") + `<div class="rolebar" id="net" style="background:var(--info-soft);color:var(--info)" ${navigator.onLine?"hidden":""}>אין חיבור לאינטרנט. אפשר להמשיך לעבוד, והכל יסתנכרן כשהחיבור יחזור.</div>`;
   $("#searchWrap").hidden = S.role!=="admin"; $("#gear").hidden = S.role!=="admin";
-  const tabs=ROLE_TABS[S.role]; const root = stack[1]?.v || stack[0].v;
-  const active = ({team:"home",soldier:"home",asset:"gear",docs:"sign",settings:"home"})[root] || root;
+  const tabs=roleTabs(S.role); const root = stack[1]?.v || stack[0].v;
+  const active = ({team:"home",soldier:"home",asset:"gear",docs:"sign",settings:""})[root] ?? root;
   $("#tabsIn").style.setProperty("--n",tabs.length);
   $("#tabs").hidden = tabs.length<2;
   $("#tabsIn").innerHTML = tabs.map(t=>`<button data-act="tab" data-v="${t}" aria-current="${active===t}">${TAB[t][1]}<span>${TAB[t][0]}</span></button>`).join("");
   const V={sgt:vSgt,home:vHome,team:vTeam,soldier:vSoldier,sign:vSign,dep:vDepTab,credit:vCredit,docs:vDocs,gear:vGear,asset:vAsset,r1:vR1,reports:vReports,settings:vSettings}[c.v]||vHome;
   $("#view").innerHTML = V(c);
   if(c.v==="soldier") mountSig("sig-"+c.id, c.id);
+  if(c.v==="settings") settingsLayout(c);
   window.scrollTo(0, scrollTop?0:y);
+  const vw=$("#view"); vw.classList.remove("nav-fwd","nav-back","nav-tab"); if(navDir){ void vw.offsetWidth; vw.classList.add("nav-"+navDir); } navDir="";
+  markScrollers(); syncHist();
 }
 const backBtn = (label) => stack.length>1 ? `<button class="back" data-act="back">${ICON.back}${h(label||"חזרה")}</button>` : "";
 
@@ -423,7 +443,7 @@ function vHome(){
   </section></aside>`;
   const alert = (faulty.length+repair.length) ? `<button class="alert" data-act="jump-rail"><span style="flex:1">${faulty.length} פריטים תקולים · ${repair.length} בתיקון</span><span>להצגה</span></button>` : "";
   const gstat=(L,cat)=>{ const held=L.filter(a=>a.holder), dep=held.filter(a=>holderItem(a)?.dep), bad=L.filter(a=>a.status!=="ok"), uns=held.filter(a=>!holderItem(a)?.signedDoc);
-    return `<section class="card home-kpi"><div class="row between"><h2>${cat==="weapon"?"נשקים בפלוגה":"צל״ם בפלוגה"}</h2><button class="btn ghost" data-act="gear" data-cat="${cat}">לרשימה</button></div>
+    return `<section class="card home-kpi"><div class="row between"><h2>${cat==="weapon"?"נשקים בפלוגה":"צל״ם בפלוגה"}</h2><button class="btn ghost" data-act="gear" data-cat="${cat}">${cat==="weapon"?"כל הנשקים":"כל הצל״ם"}</button></div>
     <button class="kpi" data-act="gear" data-cat="${cat}"><b>${L.length}</b><span>${cat==="weapon"?"נשקים":"פריטי צל״ם"}</span></button>
     <div class="stats sflex">
       <button class="stat ok" data-act="gear" data-cat="${cat}"><b>${held.length-uns.length}</b><span>חתומים על חיילים</span></button>
@@ -439,32 +459,60 @@ function vHome(){
     <button data-act="gear" data-cat="deps"><b>הפקדות</b><span>${nDep} מופקדים עכשיו</span></button>
     <button data-act="gear" data-cat="moves"><b>העברות</b><span>${nMoves} תנועות</span></button>
     <button data-act="tab" data-v="r1"><b>דוח 1</b><span>${shmapOn()?`${r1done}/${r1act.length} דווחו היום`:"שמ״פ לא פעיל"}</span></button>
-    <button data-act="tab" data-v="reports"><b>דוחות</b><span>צפייה, הורדה וקישורים</span></button></div></section>`;
+    <button data-act="tab" data-v="reports"><b>דוחות</b><span>צפייה, הורדה וקישורים</span></button>
+    ${S.phase==="credit"?`<button data-act="tab" data-v="sign"><b>החתמות</b><span>${st.done}/${S.soldiers.length} הושלמו</span></button>`:""}</div></section>`;
   const signCard=`<section class="card"><div class="row between"><div><div class="eyebrow">תחילת התעסוקה</div><h2>יום החתמות</h2></div><span class="pill ${st.done===S.soldiers.length?"p-ok":"p-warn"}">${st.done}/${S.soldiers.length} הושלמו</span></div>
     <div class="prog" role="img" aria-label="${st.done} מתוך ${S.soldiers.length} הושלמו"><i style="width:${st.done/n*100}%;background:var(--ok)"></i><i style="width:${st.sig/n*100}%;background:var(--warn)"></i><i style="width:${st.missing/n*100}%;background:var(--bad)"></i></div>
     <div class="quick">
-    <button data-act="pick-sign"><b>החתמת חייל</b><span>בחירת חייל והחתמה</span></button>
-    <button data-act="pick-credit"><b>זיכוי חייל</b><span>החזרת ציוד למחסן בחתימה</span></button>
-    <button data-act="tab" data-v="sign"><b>מצב ההחתמות</b><span>לפי צוות וסטטוס</span></button>
-    <button data-act="docs"><b>מסמכים חתומים</b><span>${S.docs.length} מסמכים</span></button></div></section>`;
+    <button data-act="next-unsigned"><b>לחייל הבא</b><span>שעוד לא סיים</span></button>
+    <button data-act="tab" data-v="sign"><b>כל ההחתמות</b><span>לפי צוות וסטטוס</span></button></div></section>`;
   const cst=creditStats(S.soldiers), withGear=S.soldiers.length-cst.nogear, cn=Math.max(1,withGear);
   const creditCard=`<section class="card"><div class="row between"><div><div class="eyebrow">סוף התעסוקה</div><h2>יום זיכויים</h2></div><span class="pill ${cst.items?"p-warn":"p-ok"}">${cst.done}/${withGear} זוכו</span></div>
     <div class="prog" role="img" aria-label="${cst.done} זוכו"><i style="width:${cst.done/cn*100}%;background:var(--ok)"></i><i style="width:${cst.part/cn*100}%;background:var(--warn)"></i><i style="width:${cst.none/cn*100}%;background:var(--bad)"></i></div>
     <div class="stats sflex"><button class="stat ok" data-act="credit-f" data-f="done"><b>${cst.done}</b><span>זוכו</span></button><button class="stat warn" data-act="credit-f" data-f="part"><b>${cst.part}</b><span>חלקית</span></button><button class="stat bad" data-act="credit-f" data-f="none"><b>${cst.none}</b><span>לא התחילו</span></button><button class="stat" data-act="rep-credit"><b>${cst.items}</b><span>פריטים בחוץ</span></button></div>
     <div class="teams" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${S.teams.map(t=>{ const ss=S.soldiers.filter(s=>s.team===t.id); const ts=creditStats(ss); const w=ss.length-ts.nogear; return `<button class="team c${t.color}" data-act="credit-team" data-t="${t.id}" style="min-height:0"><b>${h(t.name)}</b><span class="small muted">${ts.done}/${w} זוכו · ${ts.items} פריטים בחוץ</span><div class="prog"><i style="width:${w?ts.done/w*100:0}%"></i></div></button>`; }).join("")}</div>
-    <div class="quick"><button data-act="next-credit"><b>לחייל הבא</b><span>שעוד לא זוכה</span></button><button data-act="pick-credit"><b>זיכוי חייל</b><span>חיפוש לפי שם</span></button><button data-act="rep-credit"><b>מה חסר</b><span>דוח פריטים שלא חזרו</span></button><button data-act="docs"><b>מסמכים</b><span>PDF של כל הזיכויים</span></button></div></section>`;
+    <div class="quick"><button data-act="next-credit"><b>לחייל הבא</b><span>שעוד לא זוכה</span></button><button data-act="rep-credit"><b>דוח חוסרים</b><span>פריטים שלא חזרו</span></button><button data-act="docs"><b>מסמכים</b><span>PDF של כל הזיכויים</span></button></div></section>`;
   const phSeg=`<div class="seg" role="group" aria-label="שלב">${["draft","ongoing","credit"].map(k=>`<button data-act="phase" data-p="${k}" aria-pressed="${S.phase===k||(!PH[S.phase]&&k==="ongoing")}">${PH[k]}</button>`).join("")}</div>`;
-  const ph=PH[S.phase]?S.phase:"ongoing"; const kpis=`<div class="home-kpis">${gstat(weapons,"weapon")}${gstat(zalam,"zalam")}</div><div class="actions3"><button data-act="pick-sign">${ICON.pen}<b>החתמה</b></button><button data-act="pick-dep">${ICON.dep}<b>הפקדה</b></button><button data-act="pick-credit">${ICON.credit}<b>זיכוי</b></button></div>`;
-  return `<div class="hello"><div><div class="eyebrow">${new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"})}</div><h1>${greet()}, ${h(ME.uname||ME.title||S.company.greet)}.</h1></div>${phSeg}</div>
-    ${S.sample?`<div class="note">אלה נתוני דוגמה עם שמות בדויים. בהגדרות אפשר לנקות אותם ולהזין את הפלוגה האמיתית.</div>`:""}
+  const ph=PH[S.phase]?S.phase:"ongoing"; const kpis=`<div class="home-kpis">${gstat(weapons,"weapon")}${gstat(zalam,"zalam")}</div>`;
+  const nDepNow=depNow().length;
+  const actSub={sign:S.phase==="draft"?`${st.done}/${S.soldiers.length} הושלמו`:"",dep:nDepNow?`${nDepNow} מופקדים`:"",credit:S.phase==="credit"?`${cst.done}/${withGear} זוכו`:""};
+  const acts=`<div class="actions3" role="group" aria-label="פעולות ראשיות"><button data-act="pick-sign">${ICON.pen}<b>החתמה</b>${actSub.sign?`<small>${actSub.sign}</small>`:""}</button><button data-act="pick-dep">${ICON.dep}<b>הפקדה</b>${actSub.dep?`<small>${actSub.dep}</small>`:""}</button><button data-act="pick-credit">${ICON.credit}<b>זיכוי</b>${actSub.credit?`<small>${actSub.credit}</small>`:""}</button></div>`;
+  /* only what needs someone's attention, one row each; nothing when all is well */
+  const allBad=S.assets.filter(a=>a.status!=="ok"), badW=allBad.filter(a=>a.cat==="weapon").length, badZ=allBad.filter(a=>a.cat==="zalam").length;
+  const att=[
+    S.phase==="draft"&&st.sig?[`${st.sig}`,"חיילים שסומן להם ציוד ועוד לא חתמו","sign-filter","sig","warn"]:null,
+    S.phase==="draft"&&st.missing?[`${st.missing}`,"חיילים שחסרים להם פריטים","sign-filter","missing","bad"]:null,
+    S.phase==="credit"&&cst.none?[`${cst.none}`,"חיילים שעוד לא התחילו זיכוי","credit-f","none","bad"]:null,
+    badW?[`${badW}`,"נשקים תקולים או בתיקון","gear","weapon","bad"]:null,
+    badZ?[`${badZ}`,"פריטי צל״ם תקולים או בתיקון","gear","zalam","bad"]:null,
+    shmapOn()&&r1act.length-r1done?[`${r1act.length-r1done}`,"לא דווחו היום בדוח 1","tab","r1","warn"]:null,
+  ].filter(Boolean);
+  const attention=`<section class="card" aria-labelledby="hatt"><h2 id="hatt">${att.length?"דורש טיפול":"הכל מסודר"}</h2>${att.length?`<div class="list">${att.map(([n,t,act,arg,c])=>`<button class="li" data-act="${act}" ${act==="tab"?`data-v="${arg}"`:act==="gear"?`data-cat="${arg}" data-f="faulty"`:`data-f="${arg}"`}><span class="count c-${c}">${n}</span><div class="grow"><div class="t">${t}</div></div>${chev}</button>`).join("")}</div>`:`<p class="muted small" style="margin:0">אין חיילים באמצע תהליך, אין ציוד תקול${shmapOn()?" וכל דוח 1 של היום מולא":""}.</p>`}</section>`;
+  const gline=(L,cat,lbl)=>{ const held=L.filter(a=>a.holder), uns=held.filter(a=>!holderItem(a)?.signedDoc), bad=L.filter(a=>a.status!=="ok");
+    return `<button class="li" data-act="gear" data-cat="${cat}"><div class="grow"><div class="t">${lbl}</div><div class="s">${held.length-uns.length} חתומים · ${uns.length} טרם חתמו · ${L.length-held.length} במחסן${bad.length?` · <b style="color:var(--bad)">${bad.length} תקול</b>`:""}</div></div><b class="num">${L.length}</b>${chev}</button>`; };
+  const equip=`<section class="card" aria-labelledby="heq"><h2 id="heq">ציוד ומסמכים</h2><div class="list">${gline(weapons,"weapon","נשקים")}${gline(zalam,"zalam","צל״ם")}
+    <button class="li" data-act="gear" data-cat="moves"><div class="grow"><div class="t">העברות</div><div class="s">${nMoves} תנועות בין חיילים ומחסן</div></div>${chev}</button>
+    <button class="li" data-act="docs"><div class="grow"><div class="t">מסמכים חתומים</div><div class="s">PDF לכל החתמה, העברה וזיכוי</div></div><b class="num">${S.docs.length}</b>${chev}</button></div></section>`;
+  const phaseRow=`<button class="phase-btn" data-act="phase-menu" aria-label="שלב הפלוגה: ${PH[ph]}. שינוי">שלב: <b>${PH[ph]}</b><span class="muted">שינוי</span></button>`;
+  return `${acts}<div class="hello"><div><div class="eyebrow">${new Date().toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"})}</div><h1>${greet()}, ${h((ME.uname||"").trim().split(/\s+/)[0]||ME.title||S.company.greet)}.</h1></div>${phaseRow}</div>
+    ${S.sample?`<p class="muted small" style="margin:0">נתוני דוגמה עם שמות בדויים. מנקים אותם בהגדרות ← נתונים.</p>`:""}
+    ${attention}
     ${nightCard(false)}
-    ${ph==="draft"?signCard+kpis+ongoing:ph==="credit"?creditCard+kpis+ongoing:kpis+ongoing+signCard}
+    ${ph==="draft"?signCard:ph==="credit"?creditCard:""}
+    ${equip}
     ${dietCard(dayKey())}`;
 }
 function railGroup(label,list,cls){
   if(!list.length) return `<div><div class="eyebrow">${label}</div><p class="muted small" style="margin:4px 0 0">אין פריטים</p></div>`;
   return `<div><div class="eyebrow">${label} (${list.length})</div>${list.map(a=>`<button class="li" data-act="asset" data-id="${a.id}"><div class="grow"><div class="t">${h(a.type)} <span class="serial">${h(a.serial)}</span></div><div class="s">${a.note?h(a.note)+" · ":""}${assetLine(a)}</div></div><span class="pill ${cls}">${label}</span></button>`).join("")}</div>`;
 }
+/* a long company list reads as one block per team, each with its own count */
+function byTeam(list,row,sum){ return S.teams.map(t=>{ const L=list.filter(s=>s.team===t.id); if(!L.length) return ""; return `<div class="grp"><div class="grp-h"><span class="dot c${t.color}"></span>${h(t.name)}<span class="muted small">${sum(t,L)}</span></div><div class="list">${L.map(row).join("")}</div></div>`; }).join(""); }
+const howto = t => `<details class="howto"><summary>איך זה עובד?</summary><p>${t}</p></details>`;
+/* one compact filter bar everywhere: team as a native picker (fast with a thumb, readable by screen readers) + status chips */
+const teamSel = (tf,all="כל הפלוגה") => `<label class="tsel"><span class="sr">צוות</span><select data-tsel aria-label="סינון לפי צוות"><option value="all">${all}</option>${S.teams.map(x=>`<option value="${x.id}" ${tf===x.id?"selected":""}>${h(x.name)}</option>`).join("")}</select></label>`;
+const fbar = (tf,chips,all) => `<div class="fbar">${teamSel(tf,all)}${chips?`<div class="chips">${chips}</div>`:""}</div>`;
+const chev = `<span class="fwd" aria-hidden="true">${ICON.back}</span>`;
 function soldierRow(s){
   const t=team(s.team), st=sStatus(s);
   return `<button class="li" data-act="soldier" data-id="${s.id}"><span class="dot c${t.color}"></span><div class="grow"><div class="t">${h(s.name)}</div><div class="s">${h(s.role)} · ${h(t.name)}</div></div><span class="pill ${st.c}">${st.t}</span></button>`;
@@ -486,11 +534,11 @@ function vCredit(c){
   const all=S.soldiers.filter(s=>tf==="all"||s.team===tf); const st=creditStats(all);
   const list=soldiersSorted(all.filter(s=>f==="all"?cStatus(s).k!=="nogear":cStatus(s).k===f));
   const chips=[["all","הכל",all.length-st.nogear],["none","לא התחילו",st.none],["part","חלקית",st.part],["done","זוכו",st.done]];
-  return `<div class="row between"><h1>זיכויים</h1><div class="row"><button class="btn" data-act="pick-credit">זיכוי חייל</button><button class="btn ghost" data-act="rep-credit">מה חסר (דוח)</button></div></div>
-    <p class="muted small" style="margin:0">${st.items} פריטים עוד לא חזרו למחסן. לוחצים על חייל, מסמנים מה הוחזר, מצלמים, החייל חותם ונוצר מסמך זיכוי.</p>
-    <div class="chips"><button class="chip" data-act="sign-t" data-t="all" aria-pressed="${tf==="all"}">כל הפלוגה</button>${S.teams.map(x=>`<button class="chip" data-act="sign-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>
-    <div class="chips">${chips.map(([k,l,n])=>`<button class="chip" data-act="sign-f" data-f="${k}" aria-pressed="${f===k}">${l} ${n}</button>`).join("")}</div>
-    <div class="list">${list.map(s=>{ const t=team(s.team), cs=cStatus(s); return `<button class="li" data-act="soldier" data-id="${s.id}"><span class="dot c${t.color}"></span><div class="grow"><div class="t">${h(s.name)}</div><div class="s">${h(t.name)}${owes(s).some(i=>i.dep)?" · יש פריטים מופקדים":""}</div></div><span class="pill ${cs.c}">${cs.t}</span></button>`; }).join("")||'<div class="empty">אין חיילים בסינון הזה</div>'}</div>`;
+  const crow=s=>{ const t=team(s.team), cs=cStatus(s); return `<button class="li" data-act="soldier" data-id="${s.id}"><span class="dot c${t.color}"></span><div class="grow"><div class="t">${h(s.name)}</div><div class="s">${h(t.name)}${owes(s).some(i=>i.dep)?" · יש פריטים מופקדים":""}</div></div><span class="pill ${cs.c}">${cs.t}</span></button>`; };
+  return `<div class="row between"><h1>זיכויים</h1><div class="row"><button class="btn" data-act="pick-credit">זיכוי חייל</button><button class="btn ghost" data-act="rep-credit">דוח חוסרים</button></div></div>
+    <p class="small" style="margin:0"><b>${st.items}</b> פריטים עוד לא חזרו למחסן.</p>${howto("לוחצים על חייל, מסמנים מה הוחזר, מצלמים, החייל חותם ונוצר מסמך זיכוי.")}
+    ${fbar(tf,chips.map(([k,l,n])=>`<button class="chip" data-act="sign-f" data-f="${k}" aria-pressed="${f===k}">${l} ${n}</button>`).join(""))}
+    ${!list.length?'<div class="empty">אין חיילים בסינון הזה</div>':tf==="all"?byTeam(list,crow,(t,L)=>{ const n=S.soldiers.filter(s=>s.team===t.id); const cs=creditStats(n); return `${cs.done}/${n.length-cs.nogear} זוכו`; }):`<div class="list">${list.map(crow).join("")}</div>`}`;
 }
 /* ---------- סמל: his team's צל״ם report + transfers between soldiers, nothing else ---------- */
 function vSgt(c){
@@ -502,15 +550,15 @@ function vSgt(c){
   <div class="tbl"><table><thead><tr>${d.head.map(x=>`<th>${h(x)}</th>`).join("")}</tr></thead><tbody>${d.rows.map(r=>`<tr>${r.map((v,i)=>`<td${i===1?' class="serial"':""}>${h(v)}</td>`).join("")}</tr>`).join("")||'<tr><td colspan="7">אין צל״ם רשום</td></tr>'}</tbody></table></div>
   <h2>העברות אחרונות</h2><div class="list">${S.docs.filter(x=>x.kind==="transfer"&&(tf==="all"||[x.from?.id,x.to?.id].some(id=>sol(id)?.team===tf))).slice(0,15).map(x=>`<div class="li" style="cursor:default"><div class="grow"><div class="t">${h(x.from.name)} ← ${h(x.to.name)}</div><div class="s">${fmtTime(x.at)} · ${x.items.length===1?h(x.items[0].type||x.items[0].name)+" "+h(x.items[0].serial||""):x.items.length+" פריטים"}${x.by?" · "+h(x.by):""}</div></div></div>`).join("")||'<div class="empty">עוד אין העברות</div>'}</div>`;
 }
-function vDepTab(){ return `<div class="row between"><h1>הפקדות ברס״פיה</h1><button class="btn" data-act="pick-dep">הפקדה חדשה</button></div>${vDeposits()}`; }
+function vDepTab(){ return `<h1>הפקדות ברס״פיה</h1><button class="searchlike" data-act="pick-dep">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<span>הפקדה חדשה: חיפוש חייל או פריט</span></button>${vDeposits()}`; }
 function vSign(c){
   const f=c.f||"all", tf=c.t||"all";
   const all=S.soldiers.filter(s=>tf==="all"||s.team===tf); const st=signStats(all);
   const list=soldiersSorted(all.filter(s=>f==="all"||sStatus(s).k===f));
-  return `<div class="row between"><h1>החתמות</h1><button class="btn ghost" data-act="docs">מסמכים חתומים</button></div>
-    <div class="chips"><button class="chip" data-act="sign-t" data-t="all" aria-pressed="${tf==="all"}">כל הפלוגה</button>${S.teams.map(x=>`<button class="chip" data-act="sign-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>
-    <div class="chips">${statusChips(st,all.length,f,"sign-f")}</div>
-    <div class="list">${list.map(soldierRow).join("")||'<div class="empty">אין חיילים בסינון הזה</div>'}</div>`;
+  return `<div class="row between"><h1>החתמות</h1><button class="btn" data-act="pick-sign">החתמת חייל</button></div>
+    ${fbar(tf,statusChips(st,all.length,f,"sign-f"))}
+    ${!list.length?'<div class="empty">אין חיילים בסינון הזה</div>':tf==="all"?byTeam(list,soldierRow,(t,L)=>{ const n=S.soldiers.filter(s=>s.team===t.id); return `${signStats(n).done}/${n.length} הושלמו`; }):`<div class="list">${list.map(soldierRow).join("")}</div>`}
+    <button class="btn ghost" data-act="docs">מסמכים חתומים (${S.docs.length})</button>`;
 }
 function vSoldier(c){
   const s=sol(c.id); if(!s) return backBtn()+'<div class="empty">החייל לא נמצא</div>';
@@ -521,8 +569,8 @@ function vSoldier(c){
   const prev=stack[stack.length-2];
   return `${backBtn(prev?.v==="team"?team(prev.id).name:prev?.v==="home"?"דשבורד":"חזרה")}
   <section class="card sold-head c${t.color}">
-    <div class="row between"><div><div class="eyebrow"><span class="dot c${t.color}"></span> ${h(t.name)}</div><h1>${h(s.name)}</h1></div><span class="pill ${st.c}">${st.t}</span></div>
-    <div class="kv"><div><span>מספר אישי</span><b class="serial">${h(s.pn)}</b></div><div><span>תפקיד</span><b>${h(s.role)}</b></div><div><span>תאריך התייצבות</span><b>${fmtDay(s.arrived)}</b></div><div><span>טלפון</span><b class="serial">${h(s.phone)}</b></div><div><span>יום הולדת</span><b>${s.bday?fmtDay(s.bday):"—"}${(()=>{const b=bdayInfo(s); return b&&b.days===0?' <span class="pill p-ok">היום! 🎂</span>':b&&b.days<=7?` <span class="small muted">(בעוד ${b.days} ימים)</span>`:"";})()}</b></div><div><span>דוח 1 היום</span><b>${r1s?h(r1s.name):"לא דווח"}</b></div>${s.quals.length?`<div><span>הסמכות</span><b>${s.quals.map(h).join(", ")}</b></div>`:""}</div>
+    <div class="row between"><div><div class="eyebrow"><span class="dot c${t.color}"></span> ${h(t.name)} · ${h(s.role)}</div><h1>${h(s.name)}</h1></div><span class="pill ${st.c}">${st.t}</span></div>
+    <details class="more"><summary>פרטים: <span class="serial">${h(s.pn)}</span>${s.phone?` · <span class="serial">${h(s.phone)}</span>`:""}</summary><div class="kv" style="margin-top:10px"><div><span>מספר אישי</span><b class="serial">${h(s.pn)}</b></div><div><span>תפקיד</span><b>${h(s.role)}</b></div><div><span>תאריך התייצבות</span><b>${fmtDay(s.arrived)}</b></div><div><span>טלפון</span><b class="serial">${h(s.phone)}</b></div><div><span>יום הולדת</span><b>${s.bday?fmtDay(s.bday):"—"}${(()=>{const b=bdayInfo(s); return b&&b.days===0?' <span class="pill p-ok">היום! 🎂</span>':b&&b.days<=7?` <span class="small muted">(בעוד ${b.days} ימים)</span>`:"";})()}</b></div><div><span>דוח 1 היום</span><b>${r1s?h(r1s.name):"לא דווח"}</b></div>${s.quals.length?`<div><span>הסמכות</span><b>${s.quals.map(h).join(", ")}</b></div>`:""}</div></details>
     ${s.note?`<p class="note" style="margin:0">${h(s.note)}</p>`:""}
     <div class="row"><button class="mini" data-act="edit-soldier" data-id="${s.id}">עריכת פרטים</button>${!s.arrived?`<button class="mini" data-act="arrived" data-id="${s.id}">סימון התייצבות היום</button>`:""}</div>
   </section>
@@ -531,20 +579,21 @@ function vSoldier(c){
     <div class="row"><button class="btn" data-act="credit" data-s="${s.id}" data-i="*">זיכוי כל הציוד (${o.length})</button><button class="btn ghost" data-act="credit" data-s="${s.id}">זיכוי חלקי</button><button class="btn ghost" data-act="next-credit">לחייל הבא</button></div>`:`<p class="small muted" style="margin:0">כל הציוד הוחזר. המסמכים בהיסטוריה למטה.</p><div class="row"><button class="btn ghost" data-act="next-credit">לחייל הבא</button></div>`}</section>`; })():""}
   <section class="view" style="gap:10px" aria-labelledby="eq">
     <div class="row between"><h2 id="eq">ציוד להחתמה</h2><span class="muted small">נבדקו ונמסרו ${checked}/${s.items.length}</span></div>
-    <p class="muted small" style="margin:0">וי ירוק פירושו שהפריט נבדק ונמסר. ״חתום״ מופיע רק אחרי שהחייל חותם למטה.</p>
+    <p class="muted small" style="margin:0">מסמנים וי על מה שנבדק ונמסר, והחייל חותם למטה.</p>
+    ${toSign?`<div class="cta-bar"><button class="btn wide" data-act="to-sig">${toSign===1?"לחתימה על פריט אחד":`לחתימה על ${toSign} פריטים`}</button></div>`:""}
     <div class="items">${s.items.map(it=>itemRow(s,it)).join("")||`<div class="empty">אין פריטים. <button class="link" data-act="apply-tpl" data-id="${s.id}">טעינת התבנית הכללית</button></div>`}</div>
     <div class="row"><button class="btn ghost" data-act="add-item" data-id="${s.id}">+ הוספת פריט</button>${s.items.some(i=>!i.checked)?`<button class="btn ghost" data-act="check-all" data-id="${s.id}">סימון הכל כנמסר</button>`:""}${s.items.some(i=>i.signedDoc&&!i.dep)?`<button class="btn ghost" data-act="deposit" data-s="${s.id}">הפקדה ברס״פיה</button>`:""}${s.items.some(i=>i.checked||i.signedDoc)?`<button class="btn ghost" data-act="move" data-s="${s.id}">העברה לחייל / סמל אחר</button><button class="btn ghost" data-act="credit" data-s="${s.id}">זיכוי (החזרה למחסן)</button>`:""}${s.items.some(i=>i.dep)?`<button class="btn ghost" data-act="withdraw" data-s="${s.id}">משיכה מהפקדה (${s.items.filter(i=>i.dep).length})</button>`:""}</div>
   </section>
   <section class="card" aria-labelledby="sg" id="sigSec">
     <div class="row between"><h2 id="sg">חתימת החייל</h2><button class="mini" data-act="sig-clear" data-id="${s.id}">ניקוי</button></div>
-    ${toSign? `<p class="small" style="margin:0">החייל חותם על <b>${toSign}</b> פריטים שסומנו ועוד לא נחתמו. התאריך והשעה נרשמים אוטומטית.</p>`
+    ${toSign? `<p class="small" style="margin:0">החייל חותם על ${toSign===1?"<b>פריט אחד</b> שסומן":`<b>${toSign}</b> פריטים שסומנו`} ועוד לא נחתמו. התאריך והשעה נרשמים אוטומטית.</p>`
              : `<p class="small muted" style="margin:0">${checked? "כל הפריטים שנמסרו כבר חתומים. פריט שיתווסף או ישתנה יופיע כאן לחתימה." : "קודם מסמנים את הפריטים שנמסרו."}</p>`}
     ${toSign?photoBox("sg-"+s.id,"צילום הציוד שנמסר"):""}
     <div class="sigbox"><canvas id="sig-${s.id}"></canvas><div class="sigline"></div><div class="hint">חותמים ביד כאן</div></div>
     <button class="btn wide" data-act="sign-save" data-id="${s.id}" ${toSign?"":"disabled"}>שמירת החתימה והפקת מסמך</button>
   </section>
   <section class="view" style="gap:10px" aria-labelledby="dc"><div class="row between"><h2 id="dc">היסטוריה</h2><span class="muted small">${docs.length} פעולות</span></div>
-    <p class="muted small" style="margin:0">כל החתמה, העברה, זיכוי, הפקדה ומשיכה של החייל, כולל צל״ם, נשק וציוד אישי. לכל פעולה מסמך חתום.</p>
+    ${howto("כל החתמה, העברה, זיכוי, הפקדה ומשיכה של החייל, כולל צל״ם, נשק וציוד אישי. לכל פעולה מסמך חתום.")}
     ${docs.length?`<div class="list">${docs.map(d=>histRow(d,s)).join("")}</div>`:'<p class="muted small" style="margin:0">עוד אין פעולות לחייל הזה.</p>'}</section>`;
 }
 function itemRow(s,it){
@@ -552,13 +601,13 @@ function itemRow(s,it){
   return `<div class="item ${it.checked?"on":""}">
     <button class="tick" data-act="tick" data-s="${s.id}" data-i="${it.id}" aria-pressed="${it.checked}" aria-label="${it.checked?"ביטול סימון":"סימון כנבדק ונמסר"}: ${h(it.name)}">${ICON.check}</button>
     <div style="min-width:0"><div class="nm">${h(it.name)}${it.qty>1?` <span class="muted">× ${it.qty}</span>`:""}</div>
-      <div class="meta">${a?`<button class="match" data-act="asset" data-id="${a.id}" style="border:0;cursor:pointer">${h(a.type)} · <span class="serial">${h(a.serial)}</span></button>${a.status!=="ok"?`<span class="pill ${ASTAT[a.status][1]}">${ASTAT[a.status][0]}</span>`:""}`:""}
+      <div class="meta">${a?`<span class="match">${h(a.type)} · <span class="serial">${h(a.serial)}</span></span>${a.status!=="ok"?`<span class="pill ${ASTAT[a.status][1]}">${ASTAT[a.status][0]}</span>`:""}`:""}
       ${d?`<span class="pill p-ok">חתום ${fmtTime(d.at)}</span>`:it.checked?`<span class="pill p-warn">ממתין לחתימה</span>`:`<span class="pill">טרם נמסר</span>`}</div>
       ${it.note?`<div class="small" style="margin-top:4px;color:var(--warn)">${h(it.note)}</div>`:""}
       ${a&&!it.checked?`<div class="small muted" style="margin-top:4px">ודאו שהמספר על הפריט זהה. אם לא: <button class="link" data-act="swap-asset" data-s="${s.id}" data-i="${it.id}">מספר אחר</button></div>`:""}
       ${!a&&it.tpl&&S.template.find(t=>t.id===it.tpl)?.kind?`<div class="small" style="margin-top:4px;color:var(--warn)">לא שויך מספר. <button class="link" data-act="item-menu" data-s="${s.id}" data-i="${it.id}">הזנת מספר</button></div>`:""}
     </div>
-    <button class="mini" data-act="item-menu" data-s="${s.id}" data-i="${it.id}" aria-label="עריכת ${h(it.name)}">⋯</button>
+    <button class="mini" data-act="item-menu" data-s="${s.id}" data-i="${it.id}" aria-label="עריכת ${h(it.name)}">עריכה</button>
   </div>`;
 }
 function histRow(d,s){
@@ -577,28 +626,27 @@ const docsFiltered = f => S.docs.filter(d=>f==="all"||d.kind===f||(f==="move"&&d
 function vDocs(c){
   const f=c.f||"all"; const list=docsFiltered(f);
   return `${backBtn()}<h1>מסמכי החתמות</h1>
-  <p class="muted" style="margin:0">כל מסמך ננעל ברגע החתימה, עם הפריטים והמספרים כפי שהיו אז. שינוי מאוחר יותר בציוד לא משנה אותו.</p>
+  ${howto("כל מסמך ננעל ברגע החתימה, עם הפריטים והמספרים כפי שהיו אז. שינוי מאוחר יותר בציוד לא משנה אותו.")}
   <div class="chips">${[["all","הכל"],["sign","החתמות"],["move","העברות והחזרות"]].map(([k,l])=>`<button class="chip" data-act="docs-f" data-f="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
   <div class="row"><button class="btn" data-act="pdf-zip" ${list.length?"":"disabled"}>הורדת כל ה־PDF בקובץ ZIP (${list.length})</button><button class="btn ghost" data-act="pdf-merged" ${list.length?"":"disabled"}>קובץ PDF אחד מאוחד להדפסה</button></div>
   <div class="list">${list.map(docRow).join("")||'<div class="empty">עוד אין מסמכים</div>'}</div>`;
 }
-function gearTabs(cat){ return `<h1>ניהול ציוד</h1><div class="seg" role="group" aria-label="סוג ציוד">${[["weapon","נשקים"],["zalam","צל״ם"],["vehicles","רכבים"],["deps","הפקדות"],["moves","העברות"]].map(([k,l])=>`<button data-act="gear" data-cat="${k}" aria-pressed="${cat===k}">${l}</button>`).join("")}</div>`; }
+function gearTabs(cat){ return `<h1>ניהול ציוד</h1><div class="seg full" style="--n:5" role="group" aria-label="סוג ציוד">${[["weapon","נשקים"],["zalam","צל״ם"],["vehicles","רכבים"],["deps","הפקדות"],["moves","העברות"]].map(([k,l])=>`<button data-act="gear" data-cat="${k}" aria-pressed="${cat===k}">${l}</button>`).join("")}</div>`; }
 function vGear(c){
   const cat=c.cat||"weapon", f=c.f||"all", tf=c.t||"all";
   if(cat==="vehicles") return gearTabs(cat)+vVehicles();
   if(cat==="deps") return gearTabs(cat)+vDeposits();
-  if(cat==="moves") return gearTabs(cat)+`<p class="muted small" style="margin:0">כדי להעביר פריט: פותחים אותו (מהחיפוש או מהרשימה) ולוחצים ״העבר ל…״.</p><div class="list">${S.docs.filter(d=>d.kind!=="sign"&&d.kind!=="deposit"&&d.kind!=="withdraw").map(docRow).join("")||'<div class="empty">עוד אין העברות</div>'}</div>`;
+  if(cat==="moves") return gearTabs(cat)+`${howto("כדי להעביר פריט: פותחים אותו (מהחיפוש או מהרשימה) ולוחצים ״העבר ל…״.")}<div class="list">${S.docs.filter(d=>d.kind!=="sign"&&d.kind!=="deposit"&&d.kind!=="withdraw").map(docRow).join("")||'<div class="empty">עוד אין העברות</div>'}</div>`;
   let list=S.assets.filter(a=>a.cat===cat);
   const cnt={all:list.length,ok:list.filter(a=>a.status==="ok").length,faulty:list.filter(a=>a.status==="faulty").length,repair:list.filter(a=>a.status==="repair").length,free:list.filter(a=>!a.holder).length};
   list=list.filter(a=> f==="all"||(f==="free"?!a.holder:a.status===f)).filter(a=> tf==="all" || sol(a.holder)?.team===tf);
   const types=[...new Set(list.map(a=>a.type))];
   return `${gearTabs(cat)}
-    <div class="chips">${[["all","הכל"],["ok","תקין"],["faulty","תקול"],["repair","בתיקון"],["free","במחסן"]].map(([k,l])=>`<button class="chip" data-act="gear-f" data-f="${k}" aria-pressed="${f===k}">${l} ${cnt[k]}</button>`).join("")}</div>
-    <div class="chips"><button class="chip" data-act="gear-t" data-t="all" aria-pressed="${tf==="all"}">כל הצוותים</button>${S.teams.map(x=>`<button class="chip" data-act="gear-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>
+    ${fbar(tf,[["all","הכל"],["faulty","תקול"],["repair","בתיקון"],["free","במחסן"],["ok","תקין"]].map(([k,l])=>`<button class="chip" data-act="gear-f" data-f="${k}" aria-pressed="${f===k}">${l} ${cnt[k]}</button>`).join(""),"כל הצוותים")}
     ${types.map(ty=>{ const g=list.filter(a=>a.type===ty).sort((a,b)=>a.serial.localeCompare(b.serial)); return `<div class="view" style="gap:6px"><h3>${h(ty)} <span class="muted small">(${g.length})</span></h3><div class="list">${g.map(assetRow).join("")}</div></div>`; }).join("")||'<div class="empty">אין פריטים בסינון הזה</div>'}
     <div class="row"><button class="btn ghost" data-act="add-asset" data-cat="${cat}">+ הוספת ${CAT[cat]} למלאי</button><button class="btn ghost" data-act="stickers" data-cat="${cat}" data-t="${tf}">מדבקות שם בצבע הצוות</button></div>`;
 }
-function assetRow(a){ const s=sol(a.holder); return `<button class="li" data-act="asset" data-id="${a.id}"><span class="dot ${s?"c"+team(s.team).color:""}"></span><div class="grow"><div class="t"><span class="serial">${h(a.serial)}</span> <span class="muted small">${h(a.type)}</span></div><div class="s">${assetLine(a)}</div></div><span class="pill ${ASTAT[a.status][1]}">${ASTAT[a.status][0]}</span></button>`; }
+function assetRow(a){ const s=sol(a.holder); return `<button class="li" data-act="asset" data-id="${a.id}"><span class="dot ${s?"c"+team(s.team).color:""}"></span><div class="grow"><div class="t"><span class="serial">${h(a.serial)}</span> <span class="muted small">${h(a.type)}</span></div><div class="s">${assetLine(a)}</div></div>${a.status!=="ok"?`<span class="pill ${ASTAT[a.status][1]}">${ASTAT[a.status][0]}</span>`:""}</button>`; }
 function vAsset(c){
   const a=asset(c.id); if(!a) return backBtn()+'<div class="empty">הפריט לא נמצא</div>';
   const s=sol(a.holder), it=holderItem(a);
@@ -607,9 +655,9 @@ function vAsset(c){
     return `<div class="li" style="cursor:default"><div class="grow"><div class="t" style="white-space:normal">${txt}</div><div class="s">${fmtTime(e.at)}${e.by?` · ע״י ${h(e.by)}`:""}</div>${d&&e.kind!=="out"?phThumbs(d):""}</div>${d?`<button class="mini" data-act="pdf" data-id="${d.id}">PDF</button>`:""}</div>`; }).join("");
   return `${backBtn()}<section class="card"><div class="row between"><div><div class="eyebrow">${CAT[a.cat]} · ${h(a.type)}</div><h1 class="serial" style="font-family:var(--mono);font-size:1.6rem">${h(a.serial)}</h1></div><span class="pill ${ASTAT[a.status][1]}">${ASTAT[a.status][0]}</span></div>
     <div class="kv"><div><span>מחזיק נוכחי</span><b>${s?`<button class="link" data-act="soldier" data-id="${s.id}">${h(s.name)}</button>`:"במחסן הפלוגה"}</b></div>${s?`<div><span>צוות</span><b>${h(team(s.team).name)}</b></div><div><span>חתימה</span><b>${it?.signedDoc?"חתום":"טרם חתם"}</b></div>`:""}${a.note?`<div><span>הערה</span><b>${h(a.note)}</b></div>`:""}</div>
-    <div class="row"><button class="btn ghost" data-act="asset-edit" data-id="${a.id}">עריכת סוג ומספר</button>${s?`<button class="btn" data-act="transfer" data-id="${a.id}">העבר ל…</button><button class="btn ghost" data-act="return" data-id="${a.id}">החזרה למחסן</button>${it?.dep?`<button class="btn ghost" data-act="withdraw" data-s="${s.id}" data-i="${it.id}">משיכה מהפקדה</button>`:it?`<button class="btn ghost" data-act="deposit" data-s="${s.id}" data-i="${it.id}">הפקדה ברס״פיה</button>`:""}`:`<button class="btn" data-act="transfer" data-id="${a.id}">החתמה על חייל…</button>`}</div></section>
+    <div class="row"><button class="btn ghost" data-act="asset-edit" data-id="${a.id}">עריכת סוג ומספר</button>${s?`<button class="btn" data-act="transfer" data-id="${a.id}"></button><button class="btn ghost" data-act="return" data-id="${a.id}">החזרה למחסן</button>${it?.dep?`<button class="btn ghost" data-act="withdraw" data-s="${s.id}" data-i="${it.id}">משיכה מהפקדה</button>`:it?`<button class="btn ghost" data-act="deposit" data-s="${s.id}" data-i="${it.id}">הפקדה ברס״פיה</button>`:""}`:`<button class="btn" data-act="transfer" data-id="${a.id}">החתמה על חייל…</button>`}</div></section>
     <section class="card"><h2>סטטוס תקינות</h2><div class="seg" role="group" aria-label="סטטוס">${Object.entries(ASTAT).map(([k,[l]])=>`<button data-act="astat" data-id="${a.id}" data-s="${k}" aria-pressed="${a.status===k}">${l}</button>`).join("")}</div>
-    <p class="muted small" style="margin:0">״תקול״: התגלתה תקלה והפריט עדיין אצלנו. ״בתיקון״: הפריט נשלח לתיקון. בשני המצבים הוא לא זמין לשימוש.</p></section>
+    ${howto("״תקול״: התגלתה תקלה והפריט עדיין אצלנו. ״בתיקון״: הפריט נשלח לתיקון. בשני המצבים הוא לא זמין לשימוש.")}</section>
     <section class="view" style="gap:8px"><h2>היסטוריה</h2>${hist?`<div class="list">${hist}</div>`:'<p class="muted small" style="margin:0">עוד אין תנועות</p>'}</section>`;
 }
 function vVehicles(){
@@ -621,7 +669,7 @@ function vVehicles(){
 function r1Map(day,field){ const m={}; S.r1.log.filter(e=>e.date===day).sort((a,b)=>a.at.localeCompare(b.at)).forEach(e=>m[e.soldier]=e[field]); return m; }
 const r1Day = day => r1Map(day,"status");
 const r1Notes = day => r1Map(day,"note");
-const R1C = {info:"var(--info)",ok:"var(--ok)",ok2:"var(--t6)",warn:"var(--warn)",bad:"var(--bad)"};
+const R1C = {info:"var(--info)",ok:"var(--ok)",ok2:"var(--ok)",warn:"var(--warn)",bad:"var(--bad)"};
 const actor = () => (typeof ME!=="undefined"&&ME&&(ME.uname||ME.name||ME.email)) || (S.role==="clerk"?"שלישות":"מ״פ");
 const stamp = d => { d.by=actor(); return d; };
 const r1By = () => ME?.uname || ME?.name || (S.role==="clerk"?"שלישות":"מ״פ");
@@ -638,9 +686,11 @@ function dietCard(day){ if(!shmapOn()) return ""; const d=dietStats(day); return
 function r1TeamTable(m,list){ const st=S.r1.statuses; const cell=(ss)=>[...st.map(x=>ss.filter(s=>m[s.id]===x.id).length),ss.filter(s=>!m[s.id]).length,ss.length];
   const rows=S.teams.map(t=>[t,cell(list.filter(s=>s.team===t.id))]).filter(([,c])=>c[c.length-1]);
   return `<section class="card" style="padding:0;overflow-x:auto"><table class="tbl r1t"><thead><tr><th>צוות</th>${st.map(x=>`<th>${h(x.name)}</th>`).join("")}<th>לא דווח</th><th>סה״כ</th></tr></thead><tbody>${rows.map(([t,c])=>`<tr><td><span class="dot c${t.color}"></span> ${h(t.name)}</td>${c.map(v=>`<td>${v||"–"}</td>`).join("")}</tr>`).join("")}<tr class="tot"><td>כל הפלוגה</td>${cell(list).map(v=>`<td>${v}</td>`).join("")}</tr></tbody></table></section>`; }
+let r1SumOpen=false;
+document.addEventListener("toggle",e=>{ if(e.target.id==="r1sum"){ r1SumOpen=e.target.open; const t=e.target.querySelector("summary>span:last-child"); if(t) t.textContent=r1SumOpen?"הסתרה":"הצגה"; } },true);
 function vR1(c){
   r1Fix();
-  if(!shmapOn()) return `<div class="row between"><h1>דוח 1</h1>${S.role==="admin"?`<div class="seg" role="group" aria-label="שמ״פ"><button data-act="shmap" data-on="1" aria-pressed="false">שמ״פ פעיל</button><button data-act="shmap" data-on="0" aria-pressed="true">לא פעיל</button></div>`:""}</div>
+  if(!shmapOn()) return `<div class="row between"><h1>דוח 1</h1>${S.role==="admin"?`<div class="row" style="gap:6px"><span class="small muted">מצב שמ״פ</span><div class="seg" role="group" aria-label="מצב שמ״פ"><button data-act="shmap" data-on="1" aria-pressed="false">פעיל</button><button data-act="shmap" data-on="0" aria-pressed="true">לא פעיל</button></div></div>`:""}</div>
   <div class="note">השמ״פ לא פעיל כרגע. כל הפלוגה במצב ״לא בשמ״פ״ ואין צורך בדיווח יומי. ${S.role==="admin"?"כשהשמ״פ מתחיל, לוחצים ״שמ״פ פעיל״.":"הרס״פ מפעיל את הדוח כשהשמ״פ מתחיל."}</div>
   ${canRoster()?`<div class="row"><button class="btn ghost" data-act="add-soldier">הוספת חייל</button></div>`:""}`;
   const day=c.day||dayKey(), tf=c.t||"all"; const m=r1Day(day), notes=r1Notes(day);
@@ -648,17 +698,24 @@ function vR1(c){
   const list=soldiersSorted(ACT.filter(s=>tf==="all"||s.team===tf));
   const unset=ACT.filter(s=>!m[s.id]).length;
   const last=S.r1.log.filter(e=>e.date===day).sort((a,b)=>b.at.localeCompare(a.at))[0];
-  return `<div class="row between"><div class="row" style="gap:10px"><h1>דוח 1</h1>${S.role==="admin"?`<div class="seg" role="group" aria-label="שמ״פ"><button data-act="shmap" data-on="1" aria-pressed="true">שמ״פ פעיל</button><button data-act="shmap" data-on="0" aria-pressed="false">לא פעיל</button></div>`:""}</div><div class="row"><button class="mini" data-act="r1-day" data-d="${addDays(day,-1)}" aria-label="יום קודם" ${S.company.callup&&day<=S.company.callup?"disabled":""}>${ICON.back}</button><input type="date" id="r1date" value="${day}" ${S.company.callup?`min="${S.company.callup}"`:""} style="min-height:38px;padding:6px 8px" aria-label="תאריך"><button class="mini" data-act="r1-day" data-d="${addDays(day,1)}" aria-label="יום הבא" style="transform:scaleX(-1)">${ICON.back}</button></div></div>
+  return `<div class="row between"><div class="row" style="gap:10px"><h1>דוח 1</h1></div><div class="row"><button class="mini" data-act="r1-day" data-d="${addDays(day,-1)}" aria-label="יום קודם" ${S.company.callup&&day<=S.company.callup?"disabled":""}>${ICON.back}</button><input type="date" id="r1date" value="${day}" ${S.company.callup?`min="${S.company.callup}"`:""} style="min-height:38px;padding:6px 8px" aria-label="תאריך"><button class="mini" data-act="r1-day" data-d="${addDays(day,1)}" aria-label="יום הבא" style="transform:scaleX(-1)">${ICON.back}</button></div></div>
   <div class="eyebrow" style="margin-top:-6px">${fullDay(day)}${S.company.callup?` · <b style="font-family:var(--body);font-weight:600;color:var(--accent)">${callupTxt(day)}</b>`:""}</div>
-  <p class="muted small" style="margin:0">${day===dayKey()?"תמונת המצב של היום.":"המצב ליום "+fmtDay(day)+"."}${S.company.callup?"":` כדאי להגדיר בהגדרות את תאריך פתיחת הצו, ואז כל יום יסומן כ״יום N לצו״.`} כל עדכון נשמר כרשומה חדשה, והדיווחים של ימים קודמים לא נמחקים.${last?` עדכון אחרון: ${fmtTime(last.at)}, ${h(last.by)}.`:""}</p>
+  <p class="muted small" style="margin:0">${day===dayKey()?"תמונת המצב של היום.":"המצב ליום "+fmtDay(day)+"."}${last?` עדכון אחרון: ${fmtTime(last.at)}, ${h(last.by)}.`:""}</p>
+  ${howto(`${S.company.callup?"":"כדאי להגדיר בהגדרות את תאריך פתיחת הצו, ואז כל יום יסומן כ״יום N לצו״. "}כל עדכון נשמר כרשומה חדשה, והדיווחים של ימים קודמים לא נמחקים. לוחצים על חייל כדי לבחור סטטוס, או ״כולם בבסיס״ ליד שם הצוות.`)}
+  <details class="card r1sum" id="r1sum" ${r1SumOpen?"open":""}><summary><span><b>סיכום היום</b> <span class="muted small">${ACT.filter(x=>PRESENT.has(m[x.id])).length} נוכחים · ${unset} לא דווחו${OFF.length?` · ${OFF.length} לא בשמ״פ`:""}</span></span><span class="muted small">${r1SumOpen?"הסתרה":"הצגה"}</span></summary><div class="view" style="gap:12px;margin-top:12px">
   <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr))">${S.r1.statuses.map(x=>`<div class="stat" style="cursor:default"><b style="color:${R1C[x.color]}">${ACT.filter(s=>m[s.id]===x.id).length}</b><span>${h(x.name)}</span></div>`).join("")}<div class="stat" style="cursor:default"><b>${unset}</b><span>לא דווח</span></div><div class="stat" style="cursor:default"><b>${OFF.length}</b><span>לא בשמ״פ</span></div></div>
   ${r1TeamTable(m,ACT)}
   ${dietCard(day)}
-  <div class="row"><button class="btn" data-act="r1-xlsx" data-d="${day}">קובץ לשליחה: יומי + שבועי (Excel)</button>${canRoster()?`<button class="btn ghost" data-act="add-soldier" data-team="${tf==="all"?"":tf}">הוספת חייל</button>`:""}</div>
-  <div class="row"><button class="btn ghost" data-act="r1-copy" data-d="${day}">העתקה מאתמול למי שלא דווח</button><button class="btn ghost" data-act="r1-copytext" data-d="${day}">העתקה כהודעה (וואטסאפ)</button><button class="btn ghost" data-act="r1-csv-day" data-d="${day}">הורדת היום (CSV)</button><button class="btn ghost" data-act="r1-csv-all">הורדת כל ההיסטוריה</button></div>
-  <div class="chips"><button class="chip" data-act="r1-t" data-t="all" aria-pressed="${tf==="all"}">כל הפלוגה</button>${S.teams.map(x=>`<button class="chip" data-act="r1-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>
-  <div class="list">${list.map(s=>`<div class="r1-row"><div class="row between"><div class="row" style="gap:8px"><span class="dot c${team(s.team).color}"></span>${canRoster()?`<button class="link" data-act="edit-soldier" data-id="${s.id}"><b>${h(s.name)}</b></button>`:`<b>${h(s.name)}</b>`}<span class="muted small">${h(team(s.team).name)}${s.diet?.length?" · "+h(dietTxt(s)):""}</span></div>${notes[s.id]?`<span class="small muted">${h(notes[s.id])}</span>`:""}</div>
-    <div class="r1">${S.r1.statuses.map(x=>`<button data-act="r1-set" data-s="${s.id}" data-st="${x.id}" data-d="${day}" aria-pressed="${m[s.id]===x.id}" style="${m[s.id]===x.id?`background:${R1C[x.color]}`:""}">${h(x.name)}</button>`).join("")}<button data-act="r1-note" data-s="${s.id}" data-d="${day}">הערה</button>${canRoster()?`<button data-act="r1-off" data-s="${s.id}" title="מוציא את החייל מהרשימות">לא בשמ״פ</button>`:""}</div></div>`).join("")||'<div class="empty">אין חיילים</div>'}</div>
+  </div></details>
+  <div class="row"><button class="btn ghost" data-act="r1-copy-ask" data-d="${day}">העתקה מאתמול למי שלא דווח</button></div>
+  <details class="r1-tools"><summary class="btn ghost">שליחה, ייצוא ועוד</summary><div class="row" style="margin-top:8px"><button class="btn ghost" data-act="r1-xlsx" data-d="${day}">קובץ לשליחה (Excel)</button><button class="btn ghost" data-act="r1-copytext" data-d="${day}">העתקה כהודעה (וואטסאפ)</button><button class="btn ghost" data-act="r1-csv-day" data-d="${day}">הורדת היום (CSV)</button><button class="btn ghost" data-act="r1-csv-all">הורדת כל ההיסטוריה</button>${canRoster()?`<button class="btn ghost" data-act="add-soldier" data-team="${tf==="all"?"":tf}">הוספת חייל</button>`:""}${S.role==="admin"?`<button class="btn ghost" data-act="shmap-off-ask">כיבוי מצב שמ״פ</button>`:""}</div></details>
+  ${fbar(tf,"")}
+  ${(()=>{ const cl=x=>S.r1.statuses.find(y=>y.id===x);
+    const row=s=>{ const st=cl(m[s.id]), open=c.open===s.id; return `<div class="r1-row"><button class="r1-line" data-act="r1-open" data-s="${s.id}" aria-expanded="${open}"><span class="dot c${team(s.team).color}"></span><span class="grow"><span class="nm">${h(s.name)}</span>${s.diet?.length?` <span class="muted small">· ${h(dietTxt(s))}</span>`:""}${notes[s.id]?`<span class="small muted" style="display:block">${h(notes[s.id])}</span>`:""}</span><span class="r1-cur ${st?"on":""}" style="${st?`background:${R1C[st.color]}`:""}">${st?h(st.name):"לא דווח"}</span></button>
+    ${open?`<div class="r1" style="margin-top:8px">${S.r1.statuses.map(x=>`<button data-act="r1-set" data-s="${s.id}" data-st="${x.id}" data-d="${day}" aria-pressed="${m[s.id]===x.id}" style="${m[s.id]===x.id?`background:${R1C[x.color]}`:""}">${h(x.name)}</button>`).join("")}<button data-act="r1-note" data-s="${s.id}" data-d="${day}">הערה</button>${canRoster()?`<button data-act="edit-soldier" data-id="${s.id}">פרטים</button><button data-act="r1-off" data-s="${s.id}" title="מוציא את החייל מהרשימות">לא בשמ״פ</button>`:""}</div>`:""}</div>`; };
+    const groups=S.teams.map(t=>{ const L=list.filter(s=>s.team===t.id); if(!L.length) return ""; const un=L.filter(s=>!m[s.id]).length;
+      return `<div class="grp"><div class="grp-h"><span class="dot c${t.color}"></span>${h(t.name)}<span class="muted small">${L.length-un}/${L.length} דווחו</span>${canRoster()&&un?`<button class="mini" data-act="r1-team-ask" data-t="${t.id}" data-d="${day}">${un===L.length?"כולם בבסיס":`השאר בבסיס (${un})`}</button>`:""}</div><div class="list">${L.map(row).join("")}</div></div>`; }).join("");
+    return groups||'<div class="empty">אין חיילים</div>'; })()}
   ${OFF.length?`<details class="card"><summary><b>לא בשמ״פ (${OFF.length})</b> <span class="muted small">לא נספרים בדוח 1 ובאוכל</span></summary><div class="list">${OFF.map(s=>`<div class="li"><div class="grow"><div class="t">${h(s.name)}</div><div class="s">${h(team(s.team).name)}${s.offAt?" · מ־"+fmtDay(s.offAt):""}</div></div>${canRoster()?`<button class="mini" data-act="r1-on" data-s="${s.id}">החזרה לשמ״פ</button>`:""}</div>`).join("")}</div></details>`:""}`;
 }
 
@@ -723,6 +780,8 @@ function reportData(kk){
   if(k==="veh") return {head:["סוג","מספר רישוי","נהג","סטטוס","הערה"],rows:S.vehicles.map(v=>[v.type,v.plate,sol(v.driver)?.name||"",ASTAT[v.status][0],v.note])};
   const so=soldiersSorted(SOL); return {link:so.map(s=>["edit-soldier",s.id]),head:["שם","צוות","תפקיד","הסמכות"],rows:so.map(s=>[s.name,team(s.team).name,s.role,s.quals.join(", ")])};
 }
+const REP_GROUPS=[["יומי",[["r1","מי נמצא איפה היום"]]],["ציוד",[["zalam","כל הצל״ם, מי מחזיק ומה חתום"],["weapon","כל הנשקים"],["comm","מכשירי קשר וציוד קשר"],["veh","רכבים ונהגים"],["deps","מה מופקד עכשיו ברס״פיה"]]],["זיכוי",[["credit","פריטים שעוד לא חזרו למחסן"]]],["אנשים",[["roles","תפקידים והסמכות"]]],["מעקב",[["log","כל הפעולות לפי זמן"]]]];
+function vReportsIndex(){ return `<h1>דוחות</h1>${S.role==="admin"?"":'<p class="muted small" style="margin:0">צפייה בלבד</p>'}${REP_GROUPS.map(([g,L])=>`<section class="grp"><div class="grp-h">${g}</div><div class="list">${L.filter(([k])=>REPORTS[k]).map(([k,d])=>`<button class="li" data-act="rep-open" data-k="${k}"><div class="grow"><div class="t">${REPORTS[k]}</div><div class="s">${d}</div></div>${chev}</button>`).join("")}</div></section>`).join("")}`; }
 function shareBox(k){
   if(!canShare(k)) return "";
   const sh=(S.shares||[]).find(x=>x.kind===k);
@@ -739,27 +798,40 @@ function teamLinks(){
   <div class="list">${L.map(({t,sh,n})=>`<div class="li" style="cursor:default;flex-wrap:wrap"><span class="dot c${t.color}"></span><div class="grow"><div class="t">${h(t.name)}</div><div class="s">${n} פריטי צל״ם${!sh?" · אין קישור עדיין":shareAlive(sh)?` · בתוקף עד ${fmtDay(dayKey(shareExp(sh)))}`:" · פג התוקף"}</div></div>${sh?`<button class="mini" data-act="share-copy" data-t="${sh.token}">העתקה</button><a class="mini" style="text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(repTitle("zalam:"+t.id)+" – "+S.company.name+"\n"+shareUrl(sh.token))}" target="_blank" rel="noopener">וואטסאפ</a><button class="mini danger" data-act="share-del" data-t="${sh.token}">ביטול</button>`:""}</div>`).join("")}</div></section>`;
 }
 function vReports(c){
-  const k0=c.k||"r1"; const tf=(k0!=="veh"&&c.t&&S.teams.some(x=>x.id===c.t))?c.t:"all"; const k=tf==="all"?k0:k0+":"+tf; const d=reportData(k); const mono=d.head.map(x=>x.includes("מספר")||x==="מ״א");
-  return `<div class="row between"><h1>דוחות</h1>${S.role==="admin"?'<span class="pill p-info">לחיצה על שורה לעריכה</span>':'<span class="pill p-info">צפייה בלבד</span>'}</div>
-  <div class="chips">${Object.entries(REPORTS).map(([x,l])=>`<button class="chip" data-act="rep" data-k="${x}" aria-pressed="${k0===x}">${l}</button>`).join("")}</div>
-  ${k0!=="veh"?`<div class="chips"><button class="chip" data-act="rep-t" data-t="all" aria-pressed="${tf==="all"}">כל הפלוגה</button>${S.teams.map(x=>`<button class="chip" data-act="rep-t" data-t="${x.id}" aria-pressed="${tf===x.id}"><span class="dot c${x.color}"></span>${h(x.name)}</button>`).join("")}</div>`:""}
-  <div class="row between"><span class="muted small">נכון ל־${fmtTime(new Date().toISOString())} · ${d.rows.length} שורות</span><button class="btn ghost" data-act="rep-csv" data-k="${k}">הורדה לאקסל (CSV)</button></div>${shareBox(k)}
+  if(!c.k) return vReportsIndex();
+  const k0=c.k||"r1"; const tf=(k0!=="veh"&&c.t&&S.teams.some(x=>x.id===c.t))?c.t:"all"; const k=tf==="all"?k0:k0+":"+tf; const d0=reportData(k);
+  const oneDay=d0.head[0]==="תאריך"&&d0.rows.length>0&&d0.rows.every(r=>r[0]===d0.rows[0][0]);
+  const d=oneDay?{...d0,head:d0.head.slice(1),rows:d0.rows.map(r=>r.slice(1))}:d0; const mono=d.head.map(x=>x.includes("מספר")||x==="מ״א");
+  return `${backBtn("דוחות")}<h1>${h(REPORTS[k0]||"דוח")}</h1>
+  ${k0!=="veh"?fbar(tf,""):""}
+  <div class="row between"><span class="muted small">${oneDay?h(d0.rows[0][0])+" · ":""}נכון ל־${fmtTime(new Date().toISOString())} · ${d.rows.length} שורות</span><button class="btn ghost" data-act="rep-csv" data-k="${k}">הורדה לאקסל (CSV)</button></div>${shareBox(k)}
+  ${S.role==="admin"&&d.link?'<p class="muted small" style="margin:0">לחיצה על שורה פותחת אותה לעריכה.</p>':""}
   <div class="tbl"><table><thead><tr>${d.head.map(x=>`<th>${h(x)}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r,ri)=>`<tr${S.role==="admin"&&d.link?.[ri]?` data-act="${d.link[ri][0]}" data-id="${d.link[ri][1]}" style="cursor:pointer"`:""}>${r.map((v,i)=>`<td${mono[i]?' class="serial"':""}>${h(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
   ${S.role==="admin"?`<p class="note">כדי לתת למישהו גישה לצפייה בלבד: הגדרות ← משתמשים והרשאות. הוא נכנס עם חשבון Google שלו לאותו קישור ורואה רק את הדוחות.</p>`:""}`;
 }
 
 /* ---------- settings ---------- */
+/* settings open as a short index; each part is its own screen, so the phone Back returns to the index */
+function settingsLayout(c){ const vw=$("#view"), idx=$("#setIndex"); if(!idx) return; const secs=[...vw.querySelectorAll(":scope > section.card")]; secs.forEach((x,i)=>{ if(!x.id) x.id="sec-x"+i; });
+  const open=c.sec&&secs.find(x=>x.id==="sec-"+c.sec);
+  if(open){ secs.forEach(x=>x.hidden=x!==open); idx.remove(); const h2=open.querySelector("h2"); vw.querySelector("h1").textContent=h2?h2.textContent:"הגדרות"; if(h2) h2.hidden=true; }
+  else { secs.forEach(x=>x.hidden=true);
+    const G=[["הפלוגה והציוד",["co","teams","tpl","r1st"]],["אנשים",["users"]],["מתקדם",null]]; const used=new Set(G.flatMap(g=>g[1]||[]));
+    const row=x=>`<button class="li" data-act="set-open" data-sec="${x.id.slice(4)}"><div class="grow"><div class="t">${h(x.querySelector("h2")?.textContent||"")}</div></div>${chev}</button>`;
+    idx.outerHTML=G.map(([g,ids])=>{ const L=ids?ids.map(k=>secs.find(x=>x.id==="sec-"+k)).filter(Boolean):secs.filter(x=>!used.has(x.id.slice(4))); if(!L.length) return "";
+      return ids?`<section class="grp"><div class="grp-h">${g}</div><div class="list">${L.map(row).join("")}</div></section>`:`<details class="grp adv"><summary class="grp-h">${g} <span class="muted small">(${L.length})</span></summary><div class="list">${L.map(row).join("")}</div></details>`; }).join(""); } }
 function vSettings(){
   return `${backBtn()}<h1>הגדרות</h1>
-  <section class="card"><h2>הפלוגה</h2><div class="fgrid"><label class="f">שם הפלוגה<input id="set-name" value="${h(S.company.name)}"></label><label class="f">פנייה בברכת הפתיחה<input id="set-greet" value="${h(S.company.greet)}"></label><label class="f">תאריך פתיחת הצו<input id="set-callup" type="date" value="${h(S.company.callup||"")}"></label></div>${S.company.callup?`<p class="small muted" style="margin:0">היום ${callupTxt(dayKey())} (נפתח ב־${fullDay(S.company.callup)}). דוח 1 מתחיל מהתאריך הזה.</p>`:""}
+  <div class="list" id="setIndex"></div>
+  <section class="card" id="sec-co"><h2>הפלוגה</h2><div class="fgrid"><label class="f">שם הפלוגה<input id="set-name" value="${h(S.company.name)}"></label><label class="f">פנייה בברכה (למי שאין לו שם)<input id="set-greet" value="${h(S.company.greet)}"></label><label class="f">תאריך פתיחת הצו<input id="set-callup" type="date" value="${h(S.company.callup||"")}"></label></div>${S.company.callup?`<p class="small muted" style="margin:0">היום ${callupTxt(dayKey())} (נפתח ב־${fullDay(S.company.callup)}). דוח 1 מתחיל מהתאריך הזה.</p>`:""}
     <div class="row"><span class="small muted">סמל הפלוגה:</span>${S.company.logo&&S.company.logo!=="builtin"?`<img src="${h(S.company.logo)}" alt="" style="height:44px">`:S.company.logo===""?'<span class="small muted">אין</span>':'<span class="logo" aria-hidden="true"></span>'}<label class="mini" style="cursor:pointer">העלאת סמל<input type="file" id="set-logo" accept="image/*" hidden></label>${S.company.logo!==""?'<button class="mini danger" data-act="logo-del">הסרה</button>':""}</div></section>
-  <section class="card"><h2>הצוותים</h2><p class="muted small" style="margin:0">השמות זמניים. לכל צוות צבע קבוע שמופיע בכל המסכים.</p>
+  <section class="card" id="sec-teams"><h2>הצוותים</h2><p class="muted small" style="margin:0">השמות זמניים. לכל צוות צבע קבוע שמופיע בכל המסכים.</p>
     ${S.teams.map((t,i)=>`<div class="row"><span class="dot c${t.color}" style="width:18px;height:18px"></span><input data-team-name="${t.id}" value="${h(t.name)}" style="flex:1" aria-label="שם צוות ${i+1}"><select data-team-sgt="${t.id}" aria-label="סמל ${h(t.name)}"><option value="">סמל: לא נבחר</option>${soldiersSorted(S.soldiers.filter(x=>x.team===t.id)).map(x=>`<option value="${x.id}" ${t.sgt===x.id?"selected":""}>סמל: ${h(x.name)}</option>`).join("")}</select><select data-team-cmd="${t.id}" aria-label="מפק״ץ ${h(t.name)}"><option value="">מפק״ץ: לא נבחר</option>${soldiersSorted(S.soldiers.filter(x=>x.team===t.id)).map(x=>`<option value="${x.id}" ${t.cmd===x.id?"selected":""}>מפק״ץ: ${h(x.name)}</option>`).join("")}</select><select data-team-stick="${t.id}" aria-label="צבע מדבקה של ${h(t.name)}">${STICK.map(([k,l])=>`<option value="${k}" ${stick(t)[0]===k?"selected":""}>מדבקה ${l}</option>`).join("")}</select></div>`).join("")}
     <button class="btn ghost" data-act="stickers">הדפסת מדבקות שם לנשקים</button></section>
   <section class="card" id="sec-tpl"><h2>תבנית ההחתמה הכללית</h2><p class="muted small" style="margin:0">הרשימה נטענת לכל חייל חדש. פריט מסוג ״נשק״ או ״צל״ם״ מקושר למספר מהמלאי.</p>
     <div class="list">${S.template.map((tp,i)=>`<div class="li" style="cursor:default;flex-wrap:wrap"><input data-tpl-name="${tp.id}" value="${h(tp.name)}" style="flex:2;min-width:140px" aria-label="שם פריט"><input data-tpl-qty="${tp.id}" type="number" min="1" value="${tp.qty}" style="width:72px" aria-label="כמות"><select data-tpl-kind="${tp.id}" aria-label="סוג"><option value="">פריט רגיל</option><option value="weapon" ${tp.kind==="weapon"?"selected":""}>נשק (עם מספר)</option><option value="zalam" ${tp.kind==="zalam"?"selected":""}>צל״ם (עם מספר)</option></select><button class="mini" data-act="tpl-up" data-i="${i}" aria-label="הזזה למעלה">▲</button><button class="mini danger" data-act="tpl-del" data-id="${tp.id}">מחיקה</button></div>`).join("")}</div>
     <div class="row"><button class="btn ghost" data-act="tpl-add">+ פריט לתבנית</button><button class="btn ghost" data-act="tpl-apply">הוספת פריטים חדשים מהתבנית לכל החיילים</button></div></section>
-  <section class="card"><h2>סטטוסים של דוח 1</h2><p class="muted small" style="margin:0">זמני, עד שנגדיר יחד את השדות ואת ההבדל בין ״בצבא״ ל״בבסיס״.</p>
+  <section class="card" id="sec-r1st"><h2>סטטוסים של דוח 1</h2><p class="muted small" style="margin:0">זמני, עד שנגדיר יחד את השדות ואת ההבדל בין ״בצבא״ ל״בבסיס״.</p>
     ${S.r1.statuses.map(x=>`<input data-r1-name="${x.id}" value="${h(x.name)}" aria-label="סטטוס">`).join("")}</section>
   ${(ME.owner||COMPANIES.length>1)?`<section class="card" id="sec-cos"><h2>${ME.owner?"פלוגות במערכת":"הפלוגות שלי"}</h2>${ME.owner?'<p class="muted small" style="margin:0">רק אתה רואה את החלק הזה. כל פלוגה רואה רק את הנתונים, המשתמשים והסמל שלה.</p>':""}
     <div class="list">${COMPANIES.map(c=>`<button class="li" data-act="pick-co" data-cid="${h(c.cid)}"><div class="grow"><div class="t">${h(c.name)}</div></div>${c.cid===CID?'<span class="pill p-info">פתוחה עכשיו</span>':'<span class="small muted">מעבר ←</span>'}</button>`).join("")}</div>
@@ -781,7 +853,7 @@ function vSettings(){
     <button class="btn" data-act="user-add">הוספת משתמש</button>
     <div class="note">הקישור לשליחה: <b dir="ltr">${h(location.origin+location.pathname)}</b> <button class="mini" data-act="copy-link">העתקה</button><br>מי שתוסיף כאן נכנס בו עם אותו חשבון Google ורואה רק את מה שמותר לו.</div>
     <div class="row"><button class="btn ghost" data-act="role" data-r="clerk">תצוגה מקדימה כשלישות</button><button class="btn ghost" data-act="role" data-r="viewer">תצוגה מקדימה כצופה</button></div></section>
-  <section class="card"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 30.11 17:26</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
+  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 01.12 11:09</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
     <div class="row"><button class="btn ghost" data-act="backup">הורדת גיבוי (JSON)</button><label class="btn ghost" style="cursor:pointer">טעינת גיבוי<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
     <div class="row"><button class="btn danger" data-act="wipe">פלוגה ריקה (מחיקת כל הנתונים)</button>${S.sample||!S.soldiers.length?'<button class="btn danger" data-act="reseed">טעינת נתוני הדוגמה</button>':""}</div></section>`;
 }
@@ -820,8 +892,13 @@ function sigData(key){
 }
 
 /* ============ sheets ============ */
-function sheet(html){ $("#sheetHost").innerHTML=`<div class="scrim" data-act="sheet-close-bg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; }
-function closeSheet(){ $("#sheetHost").innerHTML=""; }
+function sheet(html){ $("#sheetHost").innerHTML=`<div class="scrim" data-act="sheet-close-bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab" aria-hidden="true"></div>${html}</div></div>`; syncHist(); }
+function closeSheet(){ const host=$("#sheetHost"); if(!host.firstElementChild) return; host.innerHTML=""; syncHist(); }
+/* drag a sheet down from its top to close it */
+let sdrag=null;
+document.addEventListener("touchstart",e=>{ const sh=e.target.closest&&e.target.closest(".sheet"); if(!sh||sh.scrollTop>0||e.target.closest("canvas,input,textarea,select,.list")) return; sdrag={sh,y0:e.touches[0].clientY,dy:0}; },{passive:true});
+document.addEventListener("touchmove",e=>{ if(!sdrag) return; sdrag.dy=Math.max(0,e.touches[0].clientY-sdrag.y0); sdrag.sh.style.transition="none"; sdrag.sh.style.transform=sdrag.dy?`translateY(${sdrag.dy}px)`:""; },{passive:true});
+document.addEventListener("touchend",()=>{ if(!sdrag) return; const {sh,dy}=sdrag; sdrag=null; sh.style.transition=""; if(dy>90) closeSheet(); else sh.style.transform=""; });
 let pick=null;
 function soldierPicker(title, exclude, cb){
   pick={cb,exclude};
@@ -846,7 +923,7 @@ const takePh=k=>{ const L=draftPh[k]||[]; delete draftPh[k]; return L; };
 const phThumbs=d=>(d.photos||[]).length?`<div class="row" style="gap:6px;margin-top:6px">${d.photos.map((u,i)=>`<img src="${u}" alt="תמונה ${i+1}" data-act="photo-view" data-d="${d.id}" data-i="${i}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:pointer">`).join("")}</div>`:"";
 function transferFlow(a){
   const from=sol(a.holder);
-  soldierPicker(from?`העברת ${a.type} ${a.serial} ל…`:`החתמת ${a.type} ${a.serial} על…`, a.holder, to=>{
+  soldierPicker(from?`למי להעביר את ${a.type} ${a.serial}?`:`על מי להחתים את ${a.type} ${a.serial}?`, a.holder, to=>{
     delete draftSig.rx; delete draftSig.gv; delete draftPh.tx;
     sheet(`<div class="row between"><h2>${from?"העברה בין חיילים":"החתמה מהמחסן"}</h2><button class="mini" data-act="sheet-close">ביטול</button></div>
       <div class="card" style="padding:12px;gap:6px;background:var(--sunk);border:0"><div><span class="serial"><b>${h(a.serial)}</b></span> · ${h(a.type)}</div>
@@ -871,14 +948,14 @@ async function transferSave(aid,toId){
   to.items.push({id:uid("i"),name,qty:1,tpl:it?.tpl,assetId:a.id,checked:true,signedDoc:doc.id});
   if(from) a.history.unshift({by:actor(),at,kind:"out",soldier:from.id,doc:doc.id});
   a.history.unshift({by:actor(),at,kind:from?"in":"issue",soldier:to.id,doc:doc.id});
-  a.holder=to.id; save(); closeSheet(); toast(from?`הועבר ל${to.name}, והמסמך נשמר`:`נחתם על ${to.name}`); render();
+  a.holder=to.id; save(); closeSheet(); doneFx(); toast(from?`הועבר ל${to.name}, והמסמך נשמר`:`נחתם על ${to.name}`); render();
 }
 /* ---------- deposits at the רס״פיה (item stays signed on the soldier) ---------- */
 const depNow=()=>S.soldiers.flatMap(s=>s.items.filter(i=>i.dep).map(it=>({s,it,a:it.assetId&&asset(it.assetId)})));
 function vDeposits(){
   const L=depNow(); const by={}; L.forEach(x=>(by[x.s.id]=by[x.s.id]||[]).push(x));
   const hist=S.docs.filter(d=>d.kind==="deposit"||d.kind==="withdraw");
-  return `<p class="muted small" style="margin:0">ציוד שחייל מפקיד ברס״פיה נשאר רשום עליו. כל הפקדה ומשיכה נחתמת ונשמרת כמסמך. מפקידים מדף החייל או מדף הפריט.</p>
+  return `${howto("ציוד שחייל מפקיד ברס״פיה נשאר רשום עליו. כל הפקדה ומשיכה נחתמת ונשמרת כמסמך. מפקידים מדף החייל או מדף הפריט.")}
   <div class="row between"><h2>מופקד עכשיו</h2><span class="pill ${L.length?"p-info":""}">${L.length} פריטים · ${Object.keys(by).length} חיילים</span></div>
   <div class="list">${Object.values(by).map(g=>{ const s=g[0].s; return `<div class="li" style="cursor:default;flex-wrap:wrap"><span class="dot c${team(s.team).color}"></span><div class="grow"><div class="t"><button class="link" data-act="soldier" data-id="${s.id}">${h(s.name)}</button> <span class="muted small">${h(team(s.team).name)}</span></div><div class="s" style="white-space:normal">${g.map(x=>`${h(x.it.name)}${x.a?` <span class="serial">${h(x.a.serial)}</span>`:""}`).join(" · ")}</div><div class="s">מאז ${fmtTime(g[0].it.dep.at)}${g[0].it.dep.note?" · "+h(g[0].it.dep.note):""}${g[0].it.dep.by?" · הפקיד: "+h(g[0].it.dep.by):g[0].it.dep.recv?" · קיבל: "+h(g[0].it.dep.recv):""}</div></div><button class="mini" data-act="withdraw" data-s="${s.id}">משיכה</button></div>`; }).join("")||'<div class="empty">אין ציוד מופקד</div>'}</div>
   <h2>תיעוד הפקדות ומשיכות</h2><div class="list">${hist.map(docRow).join("")||'<div class="empty">עוד אין הפקדות</div>'}</div>`;
@@ -903,11 +980,11 @@ function depMine(){
     <p style="margin:0">המפקיד: <b>${h(actor())}</b> <span class="muted small">(המשתמש המחובר)</span></p>
     <input id="dpq" placeholder="חיפוש: מספר, פריט או שם החייל שהציוד רשום עליו" aria-label="חיפוש פריט">
     <div class="list" id="dpl" style="max-height:42vh;overflow-y:auto">${L.map(({s,i,a})=>`<label class="li" style="cursor:pointer" data-q="${h((i.name+" "+(a?.serial||"")+" "+(a?.type||"")+" "+s.name+" "+team(s.team).name).toLowerCase())}"><input type="checkbox" data-dep-m="${s.id}|${i.id}"><div class="grow"><div class="t">${h(i.name)}${i.qty>1?` ×${i.qty}`:""}${a?` <span class="serial">${h(a.serial)}</span>`:""}</div><div class="s">רשום על ${h(s.name)} · ${h(team(s.team).name)}${s===me?" · שלי":""}</div></div></label>`).join("")||'<div class="empty">אין ציוד חתום להפקדה</div>'}</div>
-    <div class="small muted" id="dpn">לא נבחרו פריטים</div>
+    <div class="small" id="dpn" role="status">לא נבחרו פריטים</div>
     <label class="f">סיבה / הערה (לא חובה)<input id="dep-note" placeholder="למשל: יציאה הביתה, אשפוז, תיקון"></label>
     ${photoBox("dp","צילום הציוד")}
     <div class="sigbox" style="height:170px"><canvas id="sig-dp"></canvas><div class="sigline"></div><div class="hint">המפקיד, ${h(actor())}, חותם כאן</div></div>
-    <button class="btn wide" data-act="dep-save-me">אישור ההפקדה והפקת מסמך</button>`);
+    <button class="btn wide" data-act="dep-save-me" id="dpok" disabled>בחרו פריטים להפקדה</button>`);
   mountSig("sig-dp","dp");
 }
 async function depSaveMine(){
@@ -919,7 +996,7 @@ async function depSaveMine(){
     const doc={id:uid("d"),kind:"deposit",at,soldier:snapshotSoldier(s),items:its.map(i=>{ const a=i.assetId&&asset(i.assetId); return {name:i.name,qty:i.qty||1,type:a?.type||"",cat:a?.cat||"",serial:a?.serial||""}; }),sig:sg,note,recv:by,depBy:by,photos,company:S.company.name};
     doc.hash=fnv(JSON.stringify([doc.soldier,doc.items,"deposit",at,by])); S.docs.unshift(stamp(doc));
     its.forEach(i=>{ i.dep={at,doc:doc.id,note,recv:by,by}; n++; const a=i.assetId&&asset(i.assetId); if(a) a.history.unshift({by,at,kind:"deposit",soldier:s.id,doc:doc.id}); }); });
-  save(); closeSheet(); toast(`הופקדו ${n} פריטים ע״י ${by}, המסמך נשמר`); render();
+  save(); closeSheet(); doneFx(); toast(`הופקדו ${n} פריטים ע״י ${by}, המסמך נשמר`); render();
 }
 async function depSave(kind,sid,toId){
   const s=sol(sid); const ids=[...document.querySelectorAll("[data-dep-i]")].filter(x=>x.checked).map(x=>x.dataset.depI); if(!ids.length){ toast("לא נבחרו פריטים"); return; }
@@ -929,16 +1006,16 @@ async function depSave(kind,sid,toId){
   if(kind==="move"){ const to=sol(toId); const doc={id:uid("d"),kind:"transfer",at,from:snapshotSoldier(s),to:snapshotSoldier(to),soldier:snapshotSoldier(to),items:its.map(i=>{ const a=i.assetId&&asset(i.assetId); return {name:i.name,qty:i.qty||1,type:a?.type||"",cat:a?.cat||"",serial:a?.serial||""}; }),sig:sg,sig2:null,photos:takePh("dp"),company:S.company.name};
     doc.hash=fnv(JSON.stringify([doc.from,doc.to,doc.items,at])); S.docs.unshift(stamp(doc));
     its.forEach(i=>{ s.items.splice(s.items.indexOf(i),1); delete i.dep; to.items.push({...i,id:uid("i"),checked:true,signedDoc:doc.id}); const a=i.assetId&&asset(i.assetId); if(a){ a.history.unshift({by:actor(),at,kind:"out",soldier:s.id,doc:doc.id}); a.history.unshift({by:actor(),at,kind:"in",soldier:to.id,doc:doc.id}); a.holder=to.id; } });
-    save(); closeSheet(); toast(`הועברו ${its.length} פריטים ל${to.name}, המסמך נשמר`); render(); return; }
+    save(); closeSheet(); doneFx(); toast(`הועברו ${its.length} פריטים ל${to.name}, המסמך נשמר`); render(); return; }
   if(kind==="credit"){ const doc={id:uid("d"),kind:"return",at,soldier:snapshotSoldier(s),from:snapshotSoldier(s),items:its.map(i=>{ const a=i.assetId&&asset(i.assetId); return {name:i.name,qty:i.qty||1,type:a?.type||"",cat:a?.cat||"",serial:a?.serial||""}; }),sig:sg,recv,photos:takePh("dp"),company:S.company.name};
     doc.hash=fnv(JSON.stringify([doc.from,doc.items,at])); S.docs.unshift(stamp(doc));
     its.forEach(i=>{ const a=i.assetId&&asset(i.assetId); if(a){ a.history.unshift({by:actor(),at,kind:"return",soldier:s.id,doc:doc.id}); a.holder=null; } s.items.splice(s.items.indexOf(i),1); });
-    save(); closeSheet(); toast(`זוכו ${its.length} פריטים, המסמך נשמר`); render(); return; }
+    save(); closeSheet(); doneFx(); toast(`זוכו ${its.length} פריטים, המסמך נשמר`); render(); return; }
   const doc={id:uid("d"),kind,at,soldier:snapshotSoldier(s),items:its.map(i=>{ const a=i.assetId&&asset(i.assetId); return {name:i.name,qty:i.qty||1,type:a?.type||"",cat:a?.cat||"",serial:a?.serial||""}; }),sig:sg,note,recv,photos:takePh("dp"),company:S.company.name};
   if(kind==="deposit") doc.depBy=doc.recv=actor();
   doc.hash=fnv(JSON.stringify([doc.soldier,doc.items,kind,at])); S.docs.unshift(stamp(doc));
   its.forEach(i=>{ if(kind==="deposit") i.dep={at,doc:doc.id,note,recv}; else delete i.dep; const a=i.assetId&&asset(i.assetId); if(a) a.history.unshift({by:actor(),at,kind,soldier:s.id,doc:doc.id}); });
-  save(); closeSheet(); toast(kind==="deposit"?`הופקדו ${its.length} פריטים, המסמך נשמר`:`נמשכו ${its.length} פריטים, המסמך נשמר`); render();
+  save(); closeSheet(); doneFx(); toast(kind==="deposit"?`הופקדו ${its.length} פריטים, המסמך נשמר`:`נמשכו ${its.length} פריטים, המסמך נשמר`); render();
 }
 /* ---------- nightly צל״ם update (ready WhatsApp messages, shown from 23:30) ---------- */
 function ilHour(){ try{ const pr=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jerusalem",hour:"numeric",minute:"numeric",hourCycle:"h23"}).formatToParts(new Date()); const g=t=>+pr.find(x=>x.type===t).value; return g("hour")+g("minute")/60; }catch(e){ return new Date().getHours(); } }
@@ -981,7 +1058,7 @@ async function returnSave(aid){
   const at=new Date().toISOString(); const idx=from.items.findIndex(i=>i.assetId===a.id); const it=idx>=0?from.items.splice(idx,1)[0]:null;
   const doc={id:uid("d"),kind:"return",at,soldier:snapshotSoldier(from),from:snapshotSoldier(from),items:[{name:it?.name||a.type,qty:1,type:a.type,cat:a.cat,serial:a.serial}],sig:sg,photos:takePh("rt"),company:S.company.name};
   doc.hash=fnv(JSON.stringify([doc.from,doc.items,at])); S.docs.unshift(stamp(doc));
-  a.history.unshift({by:actor(),at,kind:"return",soldier:from.id,doc:doc.id}); a.holder=null; save(); closeSheet(); toast("הוחזר למחסן"); render();
+  a.history.unshift({by:actor(),at,kind:"return",soldier:from.id,doc:doc.id}); a.holder=null; save(); closeSheet(); doneFx(); toast("הוחזר למחסן"); render();
 }
 function itemSheet(s,it){
   const a=it&&asset(it.assetId);
@@ -991,6 +1068,7 @@ function itemSheet(s,it){
     <div class="fgrid"><label class="f">שם הפריט<input id="it-name" value="${h(it?.name||"")}"></label><label class="f">כמות<input id="it-qty" type="number" min="1" value="${it?.qty||1}"></label></div>
     <label class="f">מספר נשק או צל״ם (לא חובה)<input id="it-serial" class="serial" value="${h(a?.serial||"")}" placeholder="למשל 7120447 או MP-30419" style="text-align:right"></label>
     <div id="it-hint" class="small muted"></div>
+    ${a?`<button class="btn ghost" data-act="asset" data-id="${a.id}">כרטיס הפריט והיסטוריה</button>`:""}
     ${it&&it.signedDoc?`<p class="note" style="margin:0">הפריט כבר חתום. שינוי יחזיר אותו ל״ממתין לחתימה״, והמסמך שנחתם לא ישתנה.</p>`:""}
     <div class="row"><button class="btn" data-act="item-save" data-s="${s.id}" data-i="${it?.id||""}">שמירה</button>${it&&a?`<button class="btn ghost" data-act="transfer" data-id="${a.id}">העברה לחייל אחר</button>`:""}${it?`<button class="btn danger" data-act="item-del" data-s="${s.id}" data-i="${it.id}">${a?"החזרה למחסן":"הסרה מהרשימה"}</button>`:""}</div>`);
   const upd=()=>{ const v=$("#it-serial").value.trim(); const m=v&&S.assets.find(x=>norm(x.serial)===norm(v));
@@ -1169,10 +1247,13 @@ async function offer(filename,data){
 }
 async function busy(msg,fn){ toast(msg,60000); try{ await fn(); } finally { $("#toast").hidden=true; } }
 const csv = rows => "﻿"+rows.map(r=>r.map(v=>{ v=String(v??""); return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v; }).join(",")).join("\r\n");
-let toastT=0; function toast(m,ms){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms||2600); }
+/* toast(msg) disappears after a few seconds; toast(msg,0) is an error that stays until tapped */
+let toastT=0; function toast(m,ms){ const t=$("#toast"); t.textContent=m; t.hidden=false; t.classList.toggle("sticky",ms===0); t.setAttribute("role",ms===0?"alert":"status"); clearTimeout(toastT); if(ms!==0) toastT=setTimeout(()=>t.hidden=true,ms||2600); }
+function doneFx(){ try{ navigator.vibrate&&navigator.vibrate(35); }catch(_){ } const d=document.createElement("div"); d.className="donefx"; d.innerHTML=`<span>${ICON.check}</span>`; document.body.appendChild(d); setTimeout(()=>d.remove(),950); }
 
 /* ============ events ============ */
 document.addEventListener("click", async e=>{
+  if(e.target.closest&&e.target.closest("#toast")){ $("#toast").hidden=true; return; }
   const el=e.target.closest("[data-act]"); if(!el) { if(!e.target.closest("#searchWrap")) $("#results").hidden=true; return; }
   const A=el.dataset.act, D=el.dataset;
   if(A==="sheet-close-bg"){ if(e.target===el) closeSheet(); return; }
@@ -1186,17 +1267,30 @@ document.addEventListener("click", async e=>{
     case "team-f": c.f=D.f; render(); break;
     case "soldier": closeSheet(); go("soldier",{id:D.id}); break;
     case "asset": closeSheet(); go("asset",{id:D.id}); break;
+    case "to-sig": document.getElementById("sigSec")?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}); break;
     case "docs": go("docs",{}); break;
     case "docs-f": c.f=D.f; render(); break;
-    case "settings": go("settings",{}); if(D.sec) setTimeout(()=>document.getElementById("sec-"+D.sec)?.scrollIntoView({behavior:"smooth"}),50); break;
-    case "phase": S.phase=D.p; save(); render(true); toast(PH[D.p]+": "+({draft:"ההחתמות בראש המסך",ongoing:"הניהול השוטף בראש המסך",credit:"הזיכויים בראש המסך"})[D.p]); break;
+    case "settings": go("settings",D.sec?{sec:D.sec}:{}); break;
+    case "phase-menu": { const cur0=PH[S.phase]?S.phase:"ongoing"; sheet(`<h2>שלב הפלוגה</h2><p class="muted" style="margin:0">השלב משותף לכל המשתמשים. הוא קובע מה מופיע ראשון בבית ואיזו לשונית מופיעה למטה (החתמה או זיכוי). אפשר לחזור בכל רגע.</p>
+      <div class="list">${["draft","ongoing","credit"].map(k=>`<button class="li" ${k===cur0?'aria-current="true" disabled':`data-act="phase-yes" data-p="${k}"`}><div class="grow"><div class="t">${PH[k]}</div><div class="s">${{draft:"תחילת התעסוקה: החתמת ציוד",ongoing:"בין ההחתמות לזיכויים: העברות, הפקדות, דוח 1",credit:"סוף התעסוקה: החזרת ציוד למחסן"}[k]}</div></div>${k===cur0?'<span class="pill p-ok">עכשיו</span>':chev}</button>`).join("")}</div>
+      <button class="btn ghost wide" data-act="sheet-close">ביטול</button>`); break; }
+    case "phase": if(D.p===S.phase) break; sheet(`<h2>להעביר את הפלוגה ל${PH[D.p]}?</h2><p class="muted" style="margin:0">השלב משותף לכל המשתמשים: מסך הבית${D.p==="credit"||S.phase==="credit"?" והלשונית השנייה למטה":""} ישתנו אצל כולם. אפשר לחזור בכל רגע.</p><div class="row"><button class="btn" data-act="phase-yes" data-p="${D.p}">כן, להעביר ל${PH[D.p]}</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break;
+    case "phase-yes": closeSheet(); S.phase=D.p; save(); render(true); toast(`הפלוגה עברה ל${PH[D.p]}`); break;
+    case "set-open": go("settings",{sec:D.sec}); break;
+    case "r1-open": { const o=c.open===D.s; c.open=o?null:D.s; render(); break; }
+    case "r1-team-ask": { const m=r1Day(D.d); const L=S.soldiers.filter(s=>inR1(s)&&s.team===D.t&&!m[s.id]); if(!L.length){ toast("כל הצוות כבר דווח"); break; }
+      sheet(`<h2>לסמן ${L.length} חיילים ״בבסיס״?</h2><p class="muted" style="margin:0">${h(team(D.t).name)} · ${fmtDay(D.d)}. רק מי שעוד לא דווח היום. מי שכבר דווח לא ישתנה.</p><p class="small" style="margin:0">${L.map(s=>h(s.name)).join(" · ")}</p><div class="row"><button class="btn" data-act="r1-team-base" data-t="${D.t}" data-d="${D.d}">כן, לסמן ${L.length} בבסיס</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break; }
+    case "r1-copy-ask": { const m=r1Day(D.d), y=r1Day(addDays(D.d,-1)); const n=S.soldiers.filter(s=>inR1(s)&&!m[s.id]&&y[s.id]).length; if(!n){ toast("אין מה להעתיק מאתמול"); break; }
+      sheet(`<h2>להעתיק מאתמול ל־${n} חיילים?</h2><p class="muted" style="margin:0">מי שעוד לא דווח היום יקבל את הסטטוס שהיה לו אתמול. מי שכבר דווח לא ישתנה.</p><div class="row"><button class="btn" data-act="r1-copy" data-d="${D.d}">כן, להעתיק ל־${n}</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break; }
+    case "shmap-off-ask": sheet(`<h2>לכבות את מצב שמ״פ?</h2><p class="muted" style="margin:0">הדוח היומי ייעצר לכל הפלוגה, וכל החיילים ייחשבו ״לא בשמ״פ״. הדיווחים הקודמים נשמרים. אפשר להפעיל שוב בכל רגע.</p><div class="row"><button class="btn" data-act="shmap" data-on="0">כן, לכבות</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break;
+    case "r1-team-base": { closeSheet(); const m=r1Day(D.d); let n=0; S.soldiers.filter(s=>inR1(s)&&s.team===D.t&&!m[s.id]).forEach(s=>{ S.r1.log.push({id:uid("r"),date:D.d,soldier:s.id,status:"base",note:r1Notes(D.d)[s.id]||"",at:new Date().toISOString(),by:r1By()}); n++; }); save(); render(); toast(n?`${n} חיילים סומנו בבסיס`:"כל הצוות כבר דווח"); break; }
     case "jump-rail": $("#rail").scrollIntoView({behavior:"smooth"}); break;
     case "sign-filter": goRoot("sign",{f:D.f}); break;
     case "sign-f": c.f=D.f; render(); break;
     case "credit-f": goRoot("credit"); cur().f=D.f; render(); break;
     case "credit-team": goRoot("credit"); cur().t=D.t; render(); break;
     case "next-credit": { const L=soldiersSorted(S.soldiers); const cid=c.v==="soldier"?c.id:null; const i0=Math.max(0,L.findIndex(x=>x.id===cid)); const s=[...L.slice(i0+1),...L.slice(0,i0+1)].find(x=>x.id!==cid&&["none","part"].includes(cStatus(x).k)); if(s){ if(c.v==="soldier") c.id=s.id, render(true); else go("soldier",{id:s.id}); } else toast("כל החיילים זוכו"); break; }
-    case "rep-credit": goRoot("reports"); cur().k="credit"; cur().t="all"; render(); break;
+    case "rep-credit": goRoot("reports"); go("reports",{k:"credit"}); break;
     case "sign-t": c.t=D.t; render(); break;
     case "next-unsigned": { const L=soldiersSorted(S.soldiers); const s=L.find(s=>["sig","missing"].includes(sStatus(s).k))||L.find(s=>sStatus(s).k==="none"); if(s) go("soldier",{id:s.id}); else toast("כל החיילים הושלמו"); break; }
     case "gear": { if(c.v==="gear"){ c.cat=D.cat; c.f=D.f||"all"; render(); } else goRoot("gear",{cat:D.cat,f:D.f}); break; }
@@ -1208,7 +1302,7 @@ document.addEventListener("click", async e=>{
     case "arrived": sol(D.id).arrived=dayKey(); save(); render(); break;
     case "sig-clear": delete draftSig[D.id]; render(); break;
     case "sign-save": { const s=sol(D.id); const sg=await sigData(D.id); if(!sg){ toast("החייל עוד לא חתם בתיבה"); document.getElementById("sigSec").scrollIntoView({behavior:"smooth"}); break; }
-      const d=makeSignDoc(s,sg); d.photos=takePh("sg-"+s.id); delete draftSig[D.id]; save(); render(); toast(`נשמר: ${d.items.length} פריטים חתומים, ${fmtTime(d.at)}`); break; }
+      const d=makeSignDoc(s,sg); d.photos=takePh("sg-"+s.id); delete draftSig[D.id]; save(); render(); doneFx(); toast(`נחתם: ${d.items.length} פריטים, ${fmtTime(d.at)}`); break; }
     case "stickers": stickerSheet(D.cat||"weapon",D.t||"all"); break;
     case "st-mode": { document.querySelectorAll('[data-act="st-mode"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===D.m)); $("#st-serial").hidden=D.m!=="serial"; $("#st-name").hidden=D.m!=="name"; break; }
     case "stickers-pdf": { const nameOnly=$("#st-name")&&!$("#st-name").hidden; const cats=[...($("#st-w").checked?["weapon"]:[]),...($("#st-z").checked?["zalam"]:[])]; const tid=$("#st-team").value;
@@ -1269,15 +1363,15 @@ document.addEventListener("click", async e=>{
       if(D.id) Object.assign(S.vehicles.find(x=>x.id===D.id),v); else S.vehicles.push({id:uid("v"),...v}); save(); closeSheet(); render(); break; }
     case "vehicle-del": S.vehicles=S.vehicles.filter(v=>v.id!==D.id); save(); closeSheet(); render(); break;
     case "r1-day": c.day=D.d; render(); break;
-    case "shmap": { if(S.role!=="admin") break; S.company.shmap=D.on==="1"; save(); toast(S.company.shmap?"השמ״פ פעיל":"השמ״פ סומן כלא פעיל"); render(); break; }
+    case "shmap": { closeSheet(); if(S.role!=="admin") break; S.company.shmap=D.on==="1"; save(); toast(S.company.shmap?"השמ״פ פעיל":"השמ״פ סומן כלא פעיל"); render(); break; }
     case "r1-off": { const s=sol(D.s); s.off=true; s.offAt=dayKey(); save(); toast(`${s.name} הוצא מהרשימות (לא בשמ״פ)`); render(); break; }
     case "r1-on": { const s=sol(D.s); s.off=false; delete s.offAt; save(); toast(`${s.name} חזר לשמ״פ`); render(); break; }
     case "r1-xlsx": await r1Xlsx(D.d||dayKey()); break;
     case "r1-t": c.t=D.t; render(); break;
-    case "r1-set": { if(r1Day(D.d)[D.s]===D.st) break; S.r1.log.push({id:uid("r"),date:D.d,soldier:D.s,status:D.st,note:r1Notes(D.d)[D.s]||"",at:new Date().toISOString(),by:r1By()}); save(); render(); break; }
+    case "r1-set": { c.open=null; if(r1Day(D.d)[D.s]===D.st){ render(); break; } S.r1.log.push({id:uid("r"),date:D.d,soldier:D.s,status:D.st,note:r1Notes(D.d)[D.s]||"",at:new Date().toISOString(),by:r1By()}); save(); render(); break; }
     case "r1-note": { const s=sol(D.s); sheet(`<h2>הערה: ${h(s.name)}</h2><input id="r1n" value="${h(r1Notes(D.d)[D.s]||"")}" aria-label="הערה"><div class="row"><button class="btn" data-act="r1-note-save" data-s="${D.s}" data-d="${D.d}">שמירה</button><button class="btn ghost" data-act="sheet-close">ביטול</button></div>`); break; }
     case "r1-note-save": { const st=r1Day(D.d)[D.s]; if(!st){ toast("קודם בוחרים סטטוס"); break; } S.r1.log.push({id:uid("r"),date:D.d,soldier:D.s,status:st,note:$("#r1n").value.trim(),at:new Date().toISOString(),by:r1By()}); save(); closeSheet(); render(); break; }
-    case "r1-copy": { const m=r1Day(D.d), y=r1Day(addDays(D.d,-1)); let n=0; S.soldiers.filter(inR1).forEach(s=>{ if(!m[s.id]&&y[s.id]){ S.r1.log.push({id:uid("r"),date:D.d,soldier:s.id,status:y[s.id],note:"",at:new Date().toISOString(),by:r1By()+" (הועתק מאתמול)"}); n++; } }); save(); render(); toast(n?`הועתקו ${n} דיווחים`:"אין מה להעתיק"); break; }
+    case "r1-copy": { closeSheet(); const m=r1Day(D.d), y=r1Day(addDays(D.d,-1)); let n=0; S.soldiers.filter(inR1).forEach(s=>{ if(!m[s.id]&&y[s.id]){ S.r1.log.push({id:uid("r"),date:D.d,soldier:s.id,status:y[s.id],note:"",at:new Date().toISOString(),by:r1By()+" (הועתק מאתמול)"}); n++; } }); save(); render(); toast(n?`הועתקו ${n} דיווחים`:"אין מה להעתיק"); break; }
     case "r1-copytext": { const m=r1Day(D.d), n=r1Notes(D.d); const L=soldiersSorted(S.soldiers.filter(inR1));
       const parts=[`דוח 1 · ${S.company.name} · ${fullDay(D.d)}${S.company.callup?" · "+callupTxt(D.d):""}`, S.r1.statuses.map(x=>`${x.name}: ${L.filter(s=>m[s.id]===x.id).length}`).join(" | ")+` | לא דווח: ${L.filter(s=>!m[s.id]).length}`];
       [...S.r1.statuses.map(x=>[x.name,L.filter(s=>m[s.id]===x.id)]),["לא דווח",L.filter(s=>!m[s.id])]].forEach(([nm,g])=>{ if(g.length) parts.push(`\n*${nm} (${g.length})*\n`+g.map(s=>`${s.name} · ${team(s.team).name}${n[s.id]?" · "+n[s.id]:""}`).join("\n")); });
@@ -1291,6 +1385,7 @@ document.addEventListener("click", async e=>{
       const log=[["תאריך הדיווח","שם","סטטוס","הערה","עודכן ב","עודכן ע״י"],...S.r1.log.slice().sort((a,b)=>a.at.localeCompare(b.at)).map(e=>[e.date,sol(e.soldier)?.name||"",S.r1.statuses.find(x=>x.id===e.status)?.name||e.status,e.note,fmtTime(e.at),e.by])];
       const z=new JSZip(); z.file("דוח1_סיכום_יומי.csv",csv(rows)); z.file("דוח1_יומן_כל_העדכונים.csv",csv(log)); await offer(`דוח1_היסטוריה_מלאה_${dayKey()}.zip`, await z.generateAsync({type:"blob"})); break; }
     case "rep": c.k=D.k; render(); break;
+    case "rep-open": go("reports",{k:D.k}); break;
     case "rep-t": c.t=D.t; render(); break;
     case "rep-csv": { const d=reportData(D.k); await offer(`${repTitle(D.k).replace(/״/g,"").replace(/[ –]+/g,"_")}_${dayKey()}.csv`, csv([d.head,...d.rows])); break; }
     case "role": S.role=D.r; stack=[{v:ROLE_TABS[D.r][0]}]; render(true); break;
@@ -1372,10 +1467,11 @@ document.addEventListener("input", e=>{
   if(ds.r1Name){ S.r1.statuses.find(x=>x.id===ds.r1Name).name=t.value; save(); }
 });
 document.addEventListener("change", e=>{
-  if(e.target.dataset?.depM!==undefined){ const n=document.querySelectorAll("[data-dep-m]:checked").length; const el=$("#dpn"); if(el) el.textContent=n?`נבחרו ${n} פריטים`:"לא נבחרו פריטים"; }
+  if(e.target.dataset?.depM!==undefined){ const n=document.querySelectorAll("[data-dep-m]:checked").length; const el=$("#dpn"); if(el) el.textContent=n?`נבחרו ${n} פריטים. הם יירשמו כמופקדים רק אחרי חתימה ואישור.`:"לא נבחרו פריטים"; const ok=$("#dpok"); if(ok){ ok.disabled=!n; ok.textContent=n===1?"אישור הפקדה של פריט אחד":n?`אישור הפקדה של ${n} פריטים`:"בחרו פריטים להפקדה"; } }
   const t=e.target;
   if(t.dataset.photo && t.files?.length){ const k=t.dataset.photo; (async()=>{ for(const f of [...t.files]){ if((draftPh[k]||[]).length>=3){ toast("עד 3 תמונות"); break; } try{ (draftPh[k]=draftPh[k]||[]).push(await shrinkPhoto(f)); }catch(_){ toast("לא הצלחתי לקרוא את התמונה"); } } refreshPh(k); })(); return; }
   if(t.id==="r1date" && t.value){ cur().day=t.value; render(); }
+  if(t.dataset.tsel!==undefined){ cur().t=t.value; render(); return; }
   if(t.dataset.userTeam!==undefined){ const u=USERS.find(x=>x.email===t.dataset.userTeam); if(u) commitOps(memberOps(CID,u.email,u.role,S.company.name,u.title||"",u.name||"",t.value)).then(()=>toast("הצוות נשמר")).catch(()=>toast("השמירה לא הצליחה")); }
   if(t.dataset.userName!==undefined){ const u=USERS.find(x=>x.email===t.dataset.userName); if(u){ const nm=t.value.trim(); if(u.email===ME.email) ME.uname=nm; commitOps(memberOps(CID,u.email,u.role,S.company.name,u.title||"",nm)).then(()=>toast("השם נשמר")).catch(()=>toast("השמירה לא הצליחה")); } }
   if(t.dataset.myTitle!==undefined){ ME.title=t.value; commitOps(memberOps(CID,ME.email,"admin",S.company.name,t.value)).then(()=>toast("התפקיד עודכן")).catch(()=>toast("העדכון לא הצליח")); }
@@ -1393,9 +1489,10 @@ let lastW=0, resizeT=0; window.addEventListener("resize",()=>{ if(window.innerWi
 /* ============ boot: sign-in, company, role, live data ============ */
 const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(_){ } }};
 function logoHtml(big){ const l=LS.get("pluga.logo"); if(!l) return ""; if(l==="builtin") return `<span class="logo big full" aria-hidden="true"></span>`; return `<img src="${h(l)}" alt="" style="max-width:170px;max-height:130px;margin:0 auto 4px;display:block">`; }
-gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען…</h1>`);
+gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען…</h1><div class="spin" aria-hidden="true"></div>`);
 const SHARE=new URLSearchParams(location.search).get("share");
 let booted=false;
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.target.id==="lg-pass"||e.target.id==="lg-email")){ e.preventDefault(); $("[data-act=login-pw]")?.click(); } });
 if(SHARE) showShare(SHARE); else { getRedirectResult(auth).catch(()=>{}); onAuthStateChanged(auth, onUser); }
 async function showShare(t){
   let d=null; try{ const x=await getDoc(doc(fdb,"shares",t)); if(x.exists()){ d=x.data(); if(!d.rows) d.rows=JSON.parse(d.rowsJ||"[]"); } }catch(e){ console.error(e); }
@@ -1410,11 +1507,17 @@ async function showShare(t){
 }
 async function onUser(user){
   if(!user){ booted=false; started=false; S=null; ME=null;
-    gate(`${logoHtml()}<div class="eyebrow">${h(LS.get("pluga.coName")||"מנהלת הפלוגה")}</div><h1>כניסה למערכת</h1><p class="muted" style="margin:0">אפשר להיכנס עם Google או עם מייל וסיסמה. מי שלא קיבל הרשאה מהמ״פ לא יראה נתונים.</p><button class="btn wide" data-act="login">כניסה עם Google</button><div class="small muted" style="margin:2px 0">או עם מייל וסיסמה</div><div class="fgrid" style="width:100%;text-align:right"><label class="f">מייל<input id="lg-email" type="email" dir="ltr" autocomplete="username"></label><label class="f">סיסמה<input id="lg-pass" type="password" dir="ltr" autocomplete="current-password"></label></div><div class="row" style="justify-content:center"><button class="btn ghost" data-act="login-pw">כניסה</button><button class="btn ghost" data-act="signup-pw">יצירת חשבון</button></div><button class="link small" data-act="reset-pw">שכחתי סיסמה</button><p class="small muted" style="margin:0">אם פתחתם את הקישור מתוך וואטסאפ, פתחו אותו בכרום או בספארי.</p>`); return; }
+    gate(`<div class="login">${logoHtml()}<div class="eyebrow">${h(LS.get("pluga.coName")||"מנהלת הפלוגה")}</div><h1>כניסה</h1>
+      <button class="btn wide g-btn" data-act="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h6a5.1 5.1 0 0 1-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-7.9z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.4-2.7l-3.6-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.7 14c-.2-.7-.4-1.4-.4-2.1s.1-1.5.4-2.1V6.9H2A11 11 0 0 0 2 17z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2 6.9l3.7 2.9C6.6 7.3 9.1 5.4 12 5.4z"/></svg>המשך עם Google</button>
+      <div class="or" role="separator"><span>או</span></div>
+      <div class="igroup"><input id="lg-email" type="email" dir="ltr" autocomplete="username" placeholder="מייל" aria-label="מייל"><input id="lg-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה"></div>
+      <button class="btn wide ghost" data-act="login-pw">כניסה עם מייל</button>
+      <div class="links"><button class="link" data-act="signup-pw">יצירת חשבון</button><span aria-hidden="true">·</span><button class="link" data-act="reset-pw">שכחתי סיסמה</button></div>
+      <p class="foot">רק מי שקיבל הרשאה מהמ״פ רואה נתונים.<br>נפתח מוואטסאפ? פתחו את הקישור בספארי או בכרום.</p></div>`); return; }
   if(booted) return;
   if(!user.emailVerified){ gate(`<h1>אישור כתובת המייל</h1><p style="margin:0">שלחנו מייל אימות ל־<b dir="ltr">${h(user.email)}</b>. לחצו על הקישור שבמייל (בדקו גם בספאם), ואז על ״אישרתי״.</p><button class="btn wide" data-act="verify-done">אישרתי</button><div class="row" style="justify-content:center"><button class="btn ghost" data-act="verify-resend">שליחה מחדש</button><button class="btn ghost" data-act="logout">יציאה</button></div>`); return; }
   booted=true;
-  gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען נתונים…</h1>`);
+  gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען נתונים…</h1><div class="spin" aria-hidden="true"></div>`);
   ME={email:user.email.toLowerCase(), name:user.displayName||user.email, role:null, owner:false};
   let {list,owner}=await myCompanies(user); ME.owner=owner;
   if(owner && !list.length){
@@ -1434,7 +1537,7 @@ async function onUser(user){
 async function enterCompany(c){
   if(!c) return;
   CID=c.cid; ME.role=c.role; ME.title=c.title||""; ME.uname=c.uname||""; ME.team=c.team||""; getDoc(doc(fdb,"companies",c.cid,"members",ME.email)).then(x=>{ if(x.exists()){ const m=x.data(); if(m.name) ME.uname=m.name; ME.team=m.team||ME.team; if(S) render(); } }).catch(()=>{}); LS.set("pluga.cid",c.cid);
-  gate(`<div class="eyebrow">${h(c.name)}</div><h1>טוען נתונים…</h1>`);
+  gate(`<div class="eyebrow">${h(c.name)}</div><h1>טוען נתונים…</h1><div class="spin" aria-hidden="true"></div>`);
   const metaExists=await subscribe();
   S.role=ME.role;
   if(ME.role==="admin") watchUsers();
