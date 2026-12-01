@@ -45,9 +45,9 @@ const FB_CFG = {
   appId: "1:790552413549:web:5101d843ef72fab86f8664"
 };
 const fbApp = initializeApp(FB_CFG);
-/* App Check: only this site can talk to the database. Paste the reCAPTCHA v3 site key from the Firebase console here to turn it on. */
-const APP_CHECK_KEY = "";
-if(APP_CHECK_KEY){ try{ const ac=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js"); ac.initializeAppCheck(fbApp,{provider:new ac.ReCaptchaV3Provider(APP_CHECK_KEY), isTokenAutoRefreshEnabled:true}); }catch(e){ console.error("app check",e); } }
+/* App Check: only this site can talk to the database (reCAPTCHA / Fraud Defense site key, public by design) */
+const APP_CHECK_KEY = "6Lf_VzsuAAAAACuDtp_bMzie4ys99FDbmii60_cd";
+if(APP_CHECK_KEY){ try{ const ac=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js"); ac.initializeAppCheck(fbApp,{provider:new ac.ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled:true}); }catch(e){ console.error("app check",e); } }
 const auth = getAuth(fbApp);
 const fdb = initializeFirestore(fbApp, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const Store = { ok:true, db:true };
