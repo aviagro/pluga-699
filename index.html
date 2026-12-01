@@ -411,6 +411,25 @@ details.r1sum summary{min-height:44px}
 .li[aria-current="true"] .t{font-weight:700}
 @media (min-width:700px){.actions3 button{height:140px}}
 .kv button.link{min-height:44px;padding:0 2px;display:inline-flex;align-items:center}
+/* sign-in */
+#view > section.card:has(.login){background:transparent;border:0;box-shadow:none;margin-top:12px}
+.login{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:100%;max-width:360px;margin:0 auto;text-align:center}
+.login h1{margin:0 0 10px;font-size:clamp(2rem,9vw,2.4rem)}
+.login .eyebrow{margin-bottom:-8px}
+.login .g-btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);gap:10px;min-height:52px;font-weight:600}
+.login .g-btn svg{width:20px;height:20px;flex:none}
+.login .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}
+.login .or::before,.login .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.login .igroup{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.login .igroup input{border:0;border-radius:0;background:transparent;min-height:52px;padding:0 16px;font-size:17px;text-align:right}
+.login .igroup input::placeholder{text-align:right}
+.login .igroup input+input{border-top:1px solid var(--line)}
+.login .igroup input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.login .btn{min-height:52px}
+.login .links{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted)}
+.login .links .link{min-height:44px;padding:0 6px;text-decoration:none;color:var(--fg);font-weight:500}
+.login .foot{margin:18px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+.login .logo.big{margin:0 auto}
 /* phone tables: tighter cells */
 @media (max-width:600px){th,td{padding:8px 8px}table{font-size:14px}}
 .tbl.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 30px);mask-image:linear-gradient(to left,transparent 0,#000 30px)}
@@ -437,6 +456,6 @@ details.r1sum summary{min-height:44px}
 
 <script src="vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
 <script src="vendor/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
-<script type="module" src="app.js?v=1a33125bbf"></script>
+<script type="module" src="app.js?v=9ba6d7c377"></script>
 
 </body></html>

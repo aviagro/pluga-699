@@ -851,7 +851,7 @@ function vSettings(){
     <button class="btn" data-act="user-add">הוספת משתמש</button>
     <div class="note">הקישור לשליחה: <b dir="ltr">${h(location.origin+location.pathname)}</b> <button class="mini" data-act="copy-link">העתקה</button><br>מי שתוסיף כאן נכנס בו עם אותו חשבון Google ורואה רק את מה שמותר לו.</div>
     <div class="row"><button class="btn ghost" data-act="role" data-r="clerk">תצוגה מקדימה כשלישות</button><button class="btn ghost" data-act="role" data-r="viewer">תצוגה מקדימה כצופה</button></div></section>
-  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 01.12 07:17</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
+  <section class="card" id="sec-data"><h2>נתונים</h2><p class="small muted" style="margin:0">גרסה 01.12 08:27</p><p class="muted small" style="margin:0">הנתונים נשמרים בשרת המשותף (Firebase, תל אביב) וגם במכשיר, כך שאפשר לעבוד בלי אינטרנט. מחובר כ־<b dir="ltr">${h(ME.email)}</b> · <button class="link" data-act="logout">יציאה</button></p>
     <div class="row"><button class="btn ghost" data-act="backup">הורדת גיבוי (JSON)</button><label class="btn ghost" style="cursor:pointer">טעינת גיבוי<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
     <div class="row"><button class="btn danger" data-act="wipe">פלוגה ריקה (מחיקת כל הנתונים)</button>${S.sample||!S.soldiers.length?'<button class="btn danger" data-act="reseed">טעינת נתוני הדוגמה</button>':""}</div></section>`;
 }
@@ -1490,6 +1490,7 @@ function logoHtml(big){ const l=LS.get("pluga.logo"); if(!l) return ""; if(l==="
 gate(`<div class="eyebrow">מנהלת הפלוגה</div><h1>טוען…</h1><div class="spin" aria-hidden="true"></div>`);
 const SHARE=new URLSearchParams(location.search).get("share");
 let booted=false;
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.target.id==="lg-pass"||e.target.id==="lg-email")){ e.preventDefault(); $("[data-act=login-pw]")?.click(); } });
 if(SHARE) showShare(SHARE); else { getRedirectResult(auth).catch(()=>{}); onAuthStateChanged(auth, onUser); }
 async function showShare(t){
   let d=null; try{ const x=await getDoc(doc(fdb,"shares",t)); if(x.exists()){ d=x.data(); if(!d.rows) d.rows=JSON.parse(d.rowsJ||"[]"); } }catch(e){ console.error(e); }
@@ -1504,7 +1505,13 @@ async function showShare(t){
 }
 async function onUser(user){
   if(!user){ booted=false; started=false; S=null; ME=null;
-    gate(`${logoHtml()}<div class="eyebrow">${h(LS.get("pluga.coName")||"מנהלת הפלוגה")}</div><h1>כניסה למערכת</h1><p class="muted" style="margin:0">אפשר להיכנס עם Google או עם מייל וסיסמה. מי שלא קיבל הרשאה מהמ״פ לא יראה נתונים.</p><button class="btn wide" data-act="login">כניסה עם Google</button><div class="small muted" style="margin:2px 0">או עם מייל וסיסמה</div><div class="fgrid" style="width:100%;text-align:right"><label class="f">מייל<input id="lg-email" type="email" dir="ltr" autocomplete="username"></label><label class="f">סיסמה<input id="lg-pass" type="password" dir="ltr" autocomplete="current-password"></label></div><div class="row" style="justify-content:center"><button class="btn ghost" data-act="login-pw">כניסה</button><button class="btn ghost" data-act="signup-pw">יצירת חשבון</button></div><button class="link small" data-act="reset-pw">שכחתי סיסמה</button><p class="small muted" style="margin:0">אם פתחתם את הקישור מתוך וואטסאפ, פתחו אותו בכרום או בספארי.</p>`); return; }
+    gate(`<div class="login">${logoHtml()}<div class="eyebrow">${h(LS.get("pluga.coName")||"מנהלת הפלוגה")}</div><h1>כניסה</h1>
+      <button class="btn wide g-btn" data-act="login"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h6a5.1 5.1 0 0 1-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-7.9z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.4-2.7l-3.6-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2v2.9A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.7 14c-.2-.7-.4-1.4-.4-2.1s.1-1.5.4-2.1V6.9H2A11 11 0 0 0 2 17z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2 6.9l3.7 2.9C6.6 7.3 9.1 5.4 12 5.4z"/></svg>המשך עם Google</button>
+      <div class="or" role="separator"><span>או</span></div>
+      <div class="igroup"><input id="lg-email" type="email" dir="ltr" autocomplete="username" placeholder="מייל" aria-label="מייל"><input id="lg-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה"></div>
+      <button class="btn wide ghost" data-act="login-pw">כניסה עם מייל</button>
+      <div class="links"><button class="link" data-act="signup-pw">יצירת חשבון</button><span aria-hidden="true">·</span><button class="link" data-act="reset-pw">שכחתי סיסמה</button></div>
+      <p class="foot">רק מי שקיבל הרשאה מהמ״פ רואה נתונים.<br>נפתח מוואטסאפ? פתחו את הקישור בספארי או בכרום.</p></div>`); return; }
   if(booted) return;
   if(!user.emailVerified){ gate(`<h1>אישור כתובת המייל</h1><p style="margin:0">שלחנו מייל אימות ל־<b dir="ltr">${h(user.email)}</b>. לחצו על הקישור שבמייל (בדקו גם בספאם), ואז על ״אישרתי״.</p><button class="btn wide" data-act="verify-done">אישרתי</button><div class="row" style="justify-content:center"><button class="btn ghost" data-act="verify-resend">שליחה מחדש</button><button class="btn ghost" data-act="logout">יציאה</button></div>`); return; }
   booted=true;
